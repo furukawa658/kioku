@@ -52,9 +52,9 @@ jobs:
         env:
           KIOKU_CORE_EXE: ${{ matrix.executable }}
         run: |
-          response=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' | "$KIOKU_CORE_EXE")
+          response=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' | "$KIOKU_CORE_EXE" mcp)
           printf '%s\n' "$response"
-          [[ "$response" == *'"serverInfo":{"name":"kioku-rust"'* ]]
+          [[ "$response" == *'"serverInfo":{"name":"kioku-core"'* ]]
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
