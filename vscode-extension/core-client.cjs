@@ -77,8 +77,10 @@ class KiokuCoreClient {
       '--outcome', input.outcome || 'failure',
       '--cause', input.cause,
       '--lesson', input.lesson,
+      '--evidence', input.evidence || '',
       '--scope', input.scope || (this.projectDir ? 'project' : 'user'),
     ];
+    if (input.source) args.push('--source', input.source);
     for (const trigger of input.triggers || []) args.push('--trigger', trigger);
     for (const file of input.files || []) args.push('--file', file);
     return this.run(args);

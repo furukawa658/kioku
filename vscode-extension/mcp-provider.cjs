@@ -11,6 +11,10 @@ function createMcpProvider(vscode, extensionPath) {
       cwd: root || extensionPath,
     };
   };
+  const configuration = () => {
+    const selected = definition();
+    return JSON.stringify({ mcpServers: { kioku: { command: selected.command, args: selected.args } } }, null, 2);
+  };
   return {
     provideMcpServerDefinitions() {
       const selected = definition();
@@ -25,7 +29,8 @@ function createMcpProvider(vscode, extensionPath) {
       server.version = '1.0.0';
       server.cwd = vscode.Uri.file(selected.cwd);
       return server;
-    }
+    },
+    configuration,
   };
 }
 

@@ -7,6 +7,7 @@ const { KiokuCoreClient } = require('./core-client.cjs');
 const { createMcpProvider } = require('./mcp-provider.cjs');
 const { createTerminalLessonCapture } = require('./terminal-capture.cjs');
 const { registerContextRecall } = require('./context-recall.cjs');
+const { seedLessonsFromGit } = require('./initial-learning.cjs');
 
 function activate(context) {
   const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -14,12 +15,18 @@ function activate(context) {
   client.ensureExecutable();
 
   const view = new MemoryView(context.extensionUri, client, workspaceRoot);
+  const mcpProvider = createMcpProvider(vscode, context.extensionUri.fsPath);
   context.subscriptions.push(view, vscode.window.registerWebviewViewProvider('kioku.search', view));
-  context.subscriptions.push(vscode.lm.registerMcpServerDefinitionProvider('kioku.local', createMcpProvider(vscode, context.extensionUri.fsPath)));
+  context.subscriptions.push(vscode.lm.registerMcpServerDefinitionProvider('kioku.local', mcpProvider));
   context.subscriptions.push(createTerminalLessonCapture(vscode, context.extensionUri.fsPath, { coreClient: client }));
   registerContextRecall(vscode, context, client);
+  void seedLessonsFromGit(client, workspaceRoot).catch(() => undefined);
   context.subscriptions.push(
     vscode.commands.registerCommand('kioku.importLegacyDatabase', () => importLegacyDatabase(client)),
+    vscode.commands.registerCommand('kioku.copyMcpConfiguration', async () => {
+      await vscode.env.clipboard.writeText(mcpProvider.configuration());
+      vscode.window.showInformationMessage('kioku MCP configuration copied.');
+    }),
   );
 }
 

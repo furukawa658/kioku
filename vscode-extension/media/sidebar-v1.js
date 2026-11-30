@@ -52,6 +52,10 @@
     byId('detail-title').textContent = selected.title;
     byId('cause').textContent = selected.cause || 'No cause recorded.';
     byId('lesson').textContent = selected.lesson;
+    const hasEvidence = Boolean(selected.evidence?.trim());
+    byId('evidence-heading').hidden = !hasEvidence;
+    byId('evidence').hidden = !hasEvidence;
+    byId('evidence').textContent = hasEvidence ? selected.evidence : '';
     byId('archive-reason').value = '';
     byId('files').replaceChildren(...selected.meta.files.map(file => {
       const token = document.createElement('span');

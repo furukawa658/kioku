@@ -47,13 +47,15 @@
   ],
   "scripts": {
     "build": "node build-v1.mjs",
-    "test": "node --test test/core-client.test.cjs test/mcp-provider-v1.test.mjs test/terminal-capture.test.cjs test/context-recall.test.cjs",
-    "check": "node --check extension-v1.cjs && node --check core-client.cjs && node --check mcp-provider.cjs && node --check terminal-capture.cjs && node --check context-recall.cjs && node --check media/sidebar-v1.js"
+    "test": "node --test test/core-client.test.cjs test/mcp-provider-v1.test.mjs test/terminal-capture.test.cjs test/context-recall.test.cjs test/initial-learning.test.cjs",
+    "check": "node --check extension-v1.cjs && node --check core-client.cjs && node --check mcp-provider.cjs && node --check terminal-capture.cjs && node --check context-recall.cjs && node --check initial-learning.cjs && node --check media/sidebar-v1.js"
   },
   "contributes": {
     "commands": [
       { "command": "kioku.importLegacyDatabase", "title": "kioku: Import Legacy SQLite Database" },
-      { "command": "kioku.openLessonFile", "title": "kioku: Open Lesson Markdown" }
+      { "command": "kioku.copyMcpConfiguration", "title": "kioku: Copy MCP Configuration" },
+      { "command": "kioku.openLessonFile", "title": "kioku: Open Lesson Markdown" },
+      { "command": "kioku.applyLessonInChat", "title": "kioku: Apply Lesson in Chat" }
     ],
     "mcpServerDefinitionProviders": [
       { "id": "kioku.local", "label": "kioku local memory" }
@@ -92,6 +94,14 @@
           "default": true,
           "scope": "application",
           "description": "Automatically save a Markdown lesson when a failed terminal command later succeeds."
+        },
+        "kioku.terminalCaptureSummarization": {
+          "type": "string",
+          "enum": ["off", "copilot"],
+          "enumDescriptions": ["Use deterministic local extraction only", "Use Copilot to summarize sanitized terminal evidence when available"],
+          "default": "off",
+          "scope": "application",
+          "description": "Optional Copilot summarization for automatically captured terminal lessons."
         }
       }
     }

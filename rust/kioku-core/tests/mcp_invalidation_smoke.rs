@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 fn mcp_process_invalidates_markdown_lesson() {
     let directory = tempfile::tempdir().expect("temporary kioku directory");
     let project_dir = directory.path().join(".kioku");
+    let evidence = "- Command: npm run build (Exit 1 -> 0)";
     let saved_output = Command::new(env!("CARGO_BIN_EXE_kioku-core"))
         .arg("save-lesson")
         .arg("--dir")
@@ -19,6 +20,8 @@ fn mcp_process_invalidates_markdown_lesson() {
         .arg("The internal module moved")
         .arg("--lesson")
         .arg("Import from the public package entry point")
+        .arg("--evidence")
+        .arg(evidence)
         .arg("--trigger")
         .arg("MODULE_NOT_FOUND")
         .output()
@@ -26,6 +29,7 @@ fn mcp_process_invalidates_markdown_lesson() {
     assert!(saved_output.status.success());
     let saved: Value = serde_json::from_slice(&saved_output.stdout).expect("parse saved lesson");
     let id = saved["meta"]["id"].as_str().expect("lesson id");
+    assert_eq!(saved["evidence"], evidence);
 
     let mut child = Command::new(env!("CARGO_BIN_EXE_kioku-core"))
         .arg("mcp")

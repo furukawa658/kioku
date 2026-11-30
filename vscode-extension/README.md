@@ -9,10 +9,10 @@ No Bun runtime. No worker port. No ONNX model download. The extension ships one 
 ## Try It
 
 1. Install `kioku` (`ext install ShunsukeF.kioku-search`) and open a trusted workspace.
-2. Run a test or build in the VS Code terminal. Let it fail.
-3. Fix the code and rerun the same command until it succeeds.
-4. kioku writes a lesson under `.kioku/lessons/` and shows a notification with `Open` and `Undo`.
-5. Repeat the same failure later. kioku appears in the terminal warning or editor Quick Fix with the previous lesson.
+2. Work in the terminal as usual. If a build or test fails, fix the code and rerun the same command until it succeeds.
+3. kioku writes a lesson under `.kioku/lessons/` with the failed command, successful rerun, changed files, and a bounded Git diff. The notification provides `Open` and `Undo`.
+4. Repeat the same failure later. kioku appears in the terminal warning or editor Quick Fix with the previous lesson.
+5. Recent `fix`, `bug`, and `revert` commits can seed initial project lessons without an empty-state setup step.
 
 ## What You Get
 
@@ -21,7 +21,14 @@ No Bun runtime. No worker port. No ONNX model download. The extension ships one 
 - **Readable memory.** Project lessons live in `.kioku/lessons/*.md`; user-wide lessons live in `~/.kioku/lessons/*.md`. The `.cache/` directory is ignored.
 - **No model dependency for search.** A Rust engine uses bilingual BM25, CJK bigrams, exact triggers, and file globs. It works offline and consumes no AI credits.
 - **Team ownership.** Commit `.kioku/lessons/` when you want every teammate and CI checkout to inherit the same hard-won fixes.
-- **A compact MCP surface.** Copilot receives `search_lessons`, `match_context`, `save_lesson`, and `invalidate_lesson`.
+- **A compact MCP surface.** Copilot receives `search_lessons`, `match_context`, `save_lesson`, and `invalidate_lesson`. Run **kioku: Copy MCP Configuration** to reuse the bundled binary from Cursor or Claude Code without changing existing files automatically.
+
+## Capture and Recall
+
+- Automatic terminal capture ignores routine commands, low-confidence shell events, and commands or diffs that contain likely secrets.
+- Stable capture sources prevent the same resolution event from creating duplicate Markdown files.
+- Repeated terminal warnings are shown at most once per lesson in a three-minute window.
+- `kioku.terminalCaptureSummarization` defaults to `off`. Select `copilot` only when you want sanitized evidence summarized by Copilot; malformed or unavailable model output falls back to local deterministic extraction.
 
 ## Lesson Format
 
@@ -63,9 +70,9 @@ Do not store credentials, private customer data, or secrets in lessons. Markdown
 
 ## Migrating from 0.8.x
 
-kioku 1.0 does not read `claude-mem.db` as its runtime database. Run **kioku: Import Legacy SQLite Database** from the Command Palette to convert existing observations once into Markdown under `~/.kioku/lessons/`.
+kioku 1.0 does not read `claude-mem.db` as its runtime database. Run **kioku: Import Legacy SQLite Database** from the Command Palette to convert active observations into Markdown under `~/.kioku/lessons/`.
 
-The original database is not modified or deleted. v1.0 does not reuse old SQLite search indexes, work state, or model vectors.
+The original database is read-only and is not deleted. Imports preserve source IDs and original timestamps, skip invalidated observations, and are idempotent even after an imported lesson is archived. v1.0 does not reuse old SQLite search indexes, work state, or model vectors.
 
 ## Supported Platforms
 

@@ -1,9 +1,11 @@
 use std::collections::{HashMap, HashSet};
-use std::fs;
+use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::thread;
+use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{Context, Result, anyhow};
+use fs2::FileExt;
 use globset::{GlobBuilder, GlobSetBuilder};
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
@@ -11,6 +13,29 @@ use walkdir::WalkDir;
 use crate::markdown::{NewLesson, ParsedLesson, parse_lesson, render_existing, render_lesson, sanitize_slug};
 
 const CACHE_VERSION: u32 = 1;
+
+struct CacheLock {
+    file: fs::File,
+}
+
+impl CacheLock {
+    fn acquire(path: impl AsRef<Path>) -> Result<Self> {
+        let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path)?;
+        for _ in 0..200 {
+            if file.try_lock_exclusive().is_ok() {
+                return Ok(Self { file });
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        Err(anyhow!("timed out waiting for kioku file lock"))
+    }
+}
+
+impl Drop for CacheLock {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct FileState {
@@ -65,6 +90,13 @@ impl KiokuStore {
     }
 
     pub fn sync(&mut self) -> Result<SyncReport> {
+        let cache_dir = self.root.join(".cache");
+        let _lock = CacheLock::acquire(cache_dir.join("index.lock"))?;
+        self.cache = fs::read(cache_dir.join("index.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .filter(|cache: &CacheState| cache.version == CACHE_VERSION)
+            .unwrap_or_default();
         let lessons_dir = self.root.join("lessons");
         let mut next = HashMap::new();
         let mut report = SyncReport::default();
@@ -114,7 +146,7 @@ impl KiokuStore {
         }
         report.removed = self.cache.files.keys().filter(|path| !seen.contains(*path)).count();
         self.cache.files = next;
-        self.persist_cache()?;
+        self.persist_cache_unlocked()?;
         Ok(report)
     }
 
@@ -128,6 +160,61 @@ impl KiokuStore {
         self.sync()?;
         self.cache.files.get(&rel_path).map(|state| state.lesson.clone())
             .ok_or_else(|| anyhow!("saved lesson was not indexed"))
+    }
+
+    pub fn save_unique(&mut self, source: &str, created_at: &str, input: NewLesson<'_>) -> Result<(ParsedLesson, bool)> {
+        let _source_lock = CacheLock::acquire(self.root.join(".cache").join("source.lock"))?;
+        self.sync()?;
+        if let Some(existing) = self.find_source(source)? {
+            return Ok((existing, false));
+        }
+        let id = ulid::Ulid::new().to_string();
+        let date = chrono::DateTime::parse_from_rfc3339(created_at)
+            .unwrap_or_else(|_| chrono::Utc::now().into())
+            .format("%Y%m%d")
+            .to_string();
+        let rel_path = format!("{}-{}-{}.md", date, &id[..10], sanitize_slug(input.title));
+        let meta = crate::markdown::LessonMeta {
+            id: id.clone(),
+            scope: input.scope.to_owned(),
+            status: "active".to_owned(),
+            outcome: crate::markdown::normalize_outcome(input.outcome).to_owned(),
+            concepts: vec!["lesson".to_owned()],
+            triggers: input.triggers.iter().map(|value| value.trim().to_owned()).filter(|value| !value.is_empty()).collect(),
+            files: input.files.iter().map(|value| value.replace('\\', "/")).filter(|value| !value.is_empty()).collect(),
+            created_at: created_at.to_owned(),
+            updated_at: created_at.to_owned(),
+            superseded_by: None,
+            invalidation_reason: None,
+            source: Some(source.to_owned()),
+        };
+        fs::write(
+            self.root.join("lessons").join(&rel_path),
+            render_existing(&meta, input.title, input.cause, input.lesson, input.evidence)?,
+        )?;
+        self.sync()?;
+        let saved = self.cache.files.get(&rel_path).map(|state| state.lesson.clone())
+            .ok_or_else(|| anyhow!("saved lesson was not indexed"))?;
+        Ok((saved, true))
+    }
+
+    pub fn find_source(&self, source: &str) -> Result<Option<ParsedLesson>> {
+        if let Some(existing) = self.cache.files.values().find(|state| state.lesson.meta.source.as_deref() == Some(source)) {
+            return Ok(Some(existing.lesson.clone()));
+        }
+        for entry in WalkDir::new(self.root.join("archive")).follow_links(false).into_iter().filter_map(Result::ok) {
+            let path = entry.path();
+            if !entry.file_type().is_file() || path.extension().and_then(|value| value.to_str()) != Some("md") {
+                continue;
+            }
+            let text = fs::read_to_string(path).with_context(|| format!("archive is not readable: {}", path.display()))?;
+            let rel_path = path.strip_prefix(self.root.join("archive"))?.to_string_lossy().replace('\\', "/");
+            let archived = crate::markdown::parse_lesson(&rel_path, &text)?;
+            if archived.meta.source.as_deref() == Some(source) {
+                return Ok(Some(archived));
+            }
+        }
+        Ok(None)
     }
 
     pub fn list_active(&self) -> Vec<ParsedLesson> {
@@ -185,7 +272,7 @@ impl KiokuStore {
         meta.updated_at = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         meta.invalidation_reason = (!reason.trim().is_empty()).then(|| reason.trim().to_owned());
         meta.superseded_by = replaced_by.map(str::to_owned);
-        let content = render_existing(&meta, &state.lesson.title, &state.lesson.cause, &state.lesson.lesson)?;
+        let content = render_existing(&meta, &state.lesson.title, &state.lesson.cause, &state.lesson.lesson, &state.lesson.evidence)?;
         fs::create_dir_all(destination.parent().context("archive path has no parent")?)?;
         fs::write(&source, content)?;
         fs::rename(&source, &destination)?;
@@ -193,16 +280,16 @@ impl KiokuStore {
         Ok(true)
     }
 
-    fn persist_cache(&self) -> Result<()> {
+    fn persist_cache_unlocked(&self) -> Result<()> {
         let cache_dir = self.root.join(".cache");
         let target = cache_dir.join("index.json");
-        let temporary = cache_dir.join("index.json.tmp");
+        let temporary = cache_dir.join(format!("index-{}-{}.json.tmp", std::process::id(), ulid::Ulid::new()));
         let bytes = serde_json::to_vec(&self.cache)?;
         fs::write(&temporary, bytes)?;
         if target.exists() {
             fs::remove_file(&target)?;
         }
-        fs::rename(temporary, target)?;
+        fs::rename(&temporary, target)?;
         Ok(())
     }
 }
@@ -334,6 +421,7 @@ mod tests {
             outcome: "failure",
             cause: "devDependencies inflated the package",
             lesson: "Always use --no-dependencies",
+            evidence: "- Command: vsce package (Exit 1 -> 0)",
             triggers: &["vsce package".to_owned(), "肥大化".to_owned()],
             files: &["vscode-extension/package.json".to_owned()],
             scope: "project",
@@ -348,12 +436,82 @@ mod tests {
     }
 
     #[test]
+    fn concurrent_source_save_creates_one_lesson() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join(".kioku");
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(3));
+        let handles = (0..3).map(|_| {
+            let root = root.clone();
+            let barrier = barrier.clone();
+            std::thread::spawn(move || {
+                let mut store = KiokuStore::open(&root).unwrap();
+                let input = NewLesson {
+                    title: "one source",
+                    outcome: "failure",
+                    cause: "same resolution raced",
+                    lesson: "write once",
+                    evidence: "- Exit 1 -> 0",
+                    triggers: &["race".to_owned()],
+                    files: &[],
+                    scope: "project",
+                };
+                barrier.wait();
+                store.save_unique("terminal:race", "2026-11-30T00:00:00Z", input).unwrap()
+            })
+        }).collect::<Vec<_>>();
+        let results = handles.into_iter().map(|handle| handle.join().unwrap()).collect::<Vec<_>>();
+        assert_eq!(results.iter().filter(|(_, created)| *created).count(), 1);
+        assert!(results.iter().all(|(lesson, _)| lesson.meta.source.as_deref() == Some("terminal:race")));
+        let mut store = KiokuStore::open(&root).unwrap();
+        store.sync().unwrap();
+        assert_eq!(store.list_active().len(), 1);
+    }
+
+    #[test]
+    fn concurrent_sync_keeps_one_valid_cache() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join(".kioku");
+        let input = NewLesson {
+            title: "parallel cache sync",
+            outcome: "failure",
+            cause: "two extension windows synchronized",
+            lesson: "serialize cache writes",
+            evidence: "",
+            triggers: &[],
+            files: &[],
+            scope: "project",
+        };
+        KiokuStore::open(&root).unwrap().save(input).unwrap();
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let handles = (0..2).map(|_| {
+            let root = root.clone();
+            let barrier = barrier.clone();
+            std::thread::spawn(move || {
+                let mut store = KiokuStore::open(&root).unwrap();
+                barrier.wait();
+                for _ in 0..5 {
+                    store.sync().unwrap();
+                }
+            })
+        }).collect::<Vec<_>>();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        assert!(root.join(".cache/index.lock").is_file());
+        let bytes = fs::read(root.join(".cache/index.json")).unwrap();
+        let cache: CacheState = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(cache.files.len(), 1);
+        assert_eq!(fs::read_dir(root.join(".cache")).unwrap().count(), 2);
+    }
+
+    #[test]
     fn cjk_bigram_search_handles_particle_variation() {
         let input = NewLesson {
             title: "build",
             outcome: "failure",
             cause: "package size increased",
             lesson: "パッケージ肥大化を防ぐ",
+            evidence: "",
             triggers: &[],
             files: &[],
             scope: "project",

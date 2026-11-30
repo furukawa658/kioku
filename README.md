@@ -10,11 +10,14 @@ The 1.0 runtime is a native Rust core plus a small VS Code extension. It does no
 
 - Failed terminal command is observed through VS Code Shell Integration.
 - A later successful command with the same command family completes the capture.
-- kioku writes `.kioku/lessons/YYYYMMDD-ULID-slug.md`.
+- kioku records the error, resolved command, changed files, and a bounded Git diff as evidence.
+- The first trusted-workspace launch also seeds up to ten recent `fix`/`bug`/`revert` commits.
+- kioku writes `.kioku/lessons/YYYYMMDD-ULID-slug.md` and suppresses duplicate capture sources.
 - File patterns and error text match through `match_context` for Quick Fix, status-bar hints, and terminal warnings.
 - Search uses Rust BM25, CJK bigrams, exact triggers, and file globs.
 - Invalid lessons move to `archive/` and disappear from active search.
 - Copilot MCP exposes four focused tools: `search_lessons`, `match_context`, `save_lesson`, and `invalidate_lesson`.
+- Optional Copilot summarization is disabled by default; deterministic local extraction remains available offline.
 
 ## Storage
 

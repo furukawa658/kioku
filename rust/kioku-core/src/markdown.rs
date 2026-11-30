@@ -24,6 +24,8 @@ pub struct LessonMeta {
     pub superseded_by: Option<String>,
     #[serde(default)]
     pub invalidation_reason: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 fn project_scope() -> String {
@@ -41,6 +43,7 @@ pub struct ParsedLesson {
     pub title: String,
     pub cause: String,
     pub lesson: String,
+    pub evidence: String,
     pub raw_body: String,
 }
 
@@ -50,6 +53,7 @@ pub struct NewLesson<'a> {
     pub outcome: &'a str,
     pub cause: &'a str,
     pub lesson: &'a str,
+    pub evidence: &'a str,
     pub triggers: &'a [String],
     pub files: &'a [String],
     pub scope: &'a str,
@@ -70,21 +74,28 @@ pub fn render_lesson(input: &NewLesson<'_>, id: &str, created_at: &str) -> Resul
         updated_at: created_at.to_owned(),
         superseded_by: None,
         invalidation_reason: None,
+        source: None,
     };
-    render_existing(&meta, input.title, input.cause, input.lesson)
+    render_existing(&meta, input.title, input.cause, input.lesson, input.evidence)
 }
 
-pub fn render_existing(meta: &LessonMeta, title: &str, cause: &str, lesson: &str) -> Result<String> {
+pub fn render_existing(meta: &LessonMeta, title: &str, cause: &str, lesson: &str, evidence: &str) -> Result<String> {
     let title = title.trim();
     let cause = cause.trim();
     let lesson = lesson.trim();
+    let evidence = evidence.trim();
     if title.is_empty() || cause.is_empty() || lesson.is_empty() {
         return Err(anyhow!("title, cause, and lesson are required"));
     }
     let yaml = serde_yaml::to_string(meta).context("cannot serialize lesson frontmatter")?;
+    let evidence_section = if evidence.is_empty() {
+        String::new()
+    } else {
+        format!("\n\n## Evidence (根拠)\n{evidence}")
+    };
     Ok(format!(
-        "---\n{}---\n\n# {}\n\n## Cause (原因)\n{}\n\n## Lesson (教訓)\n{}\n",
-        yaml, title.replace('\n', " "), cause, lesson
+        "---\n{}---\n\n# {}\n\n## Cause (原因)\n{}\n\n## Lesson (教訓)\n{}{}\n",
+        yaml, title.replace('\n', " "), cause, lesson, evidence_section
     ))
 }
 
@@ -101,7 +112,7 @@ pub fn parse_lesson(rel_path: &str, content: &str) -> Result<ParsedLesson> {
     if meta.id.trim().is_empty() {
         return Err(anyhow!("missing lesson id in {rel_path}"));
     }
-    let (title, cause, lesson) = extract_sections(body);
+    let (title, cause, lesson, evidence) = extract_sections(body);
     if title.is_empty() || lesson.is_empty() {
         return Err(anyhow!("missing title or lesson section in {rel_path}"));
     }
@@ -111,17 +122,19 @@ pub fn parse_lesson(rel_path: &str, content: &str) -> Result<ParsedLesson> {
         title,
         cause,
         lesson,
+        evidence,
         raw_body: body.trim().to_owned(),
     })
 }
 
-fn extract_sections(body: &str) -> (String, String, String) {
+fn extract_sections(body: &str) -> (String, String, String, String) {
     #[derive(Clone, Copy, PartialEq)]
-    enum Section { None, Cause, Lesson, Other }
+    enum Section { None, Cause, Lesson, Evidence, Other }
 
     let mut title = String::new();
     let mut cause = String::new();
     let mut lesson = String::new();
+    let mut evidence = String::new();
     let mut section = Section::None;
     for line in body.lines() {
         let trimmed = line.trim();
@@ -135,6 +148,8 @@ fn extract_sections(body: &str) -> (String, String, String) {
                 Section::Cause
             } else if heading.contains("lesson") || heading.contains("教訓") {
                 Section::Lesson
+            } else if heading.contains("evidence") || heading.contains("根拠") {
+                Section::Evidence
             } else {
                 Section::Other
             };
@@ -143,6 +158,7 @@ fn extract_sections(body: &str) -> (String, String, String) {
         let target = match section {
             Section::Cause => Some(&mut cause),
             Section::Lesson => Some(&mut lesson),
+            Section::Evidence => Some(&mut evidence),
             _ => None,
         };
         if let Some(target) = target {
@@ -152,10 +168,10 @@ fn extract_sections(body: &str) -> (String, String, String) {
             target.push_str(line);
         }
     }
-    (title, cause.trim().to_owned(), lesson.trim().to_owned())
+    (title, cause.trim().to_owned(), lesson.trim().to_owned(), evidence.trim().to_owned())
 }
 
-fn normalize_outcome(value: &str) -> &str {
+pub fn normalize_outcome(value: &str) -> &str {
     match value.trim().to_ascii_lowercase().as_str() {
         "success" => "success",
         "mixed" => "mixed",
@@ -195,6 +211,7 @@ mod tests {
             outcome: "failure",
             cause: "SQLite returned database is locked.",
             lesson: "再試行前に接続を閉じる。",
+            evidence: "- Command: cargo test (Exit 1 -> 0)",
             triggers: &["database is locked".to_owned(), "EF Core".to_owned()],
             files: &["src\\Db\\Context.cs".to_owned()],
             scope: "project",
@@ -204,6 +221,7 @@ mod tests {
         assert_eq!(parsed.title, input.title);
         assert_eq!(parsed.cause, input.cause);
         assert_eq!(parsed.lesson, input.lesson);
+        assert_eq!(parsed.evidence, input.evidence);
         assert_eq!(parsed.meta.files, ["src/Db/Context.cs"]);
         assert_eq!(parsed.meta.concepts, ["lesson"]);
     }

@@ -29,7 +29,7 @@ await new Promise((resolve, reject) => {
 
 const required = [
   'extension/extension-v1.cjs', 'extension/core-client.cjs', 'extension/mcp-provider.cjs',
-  'extension/terminal-capture.cjs', 'extension/context-recall.cjs',
+  'extension/terminal-capture.cjs', 'extension/context-recall.cjs', 'extension/initial-learning.cjs',
   'extension/media/sidebar-v1.html', 'extension/media/sidebar-v1.css', 'extension/media/sidebar-v1.js',
 ];
 for (const name of required) assert.ok(entries.has(name), `Missing ${name}`);

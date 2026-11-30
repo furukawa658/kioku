@@ -56,6 +56,10 @@ enum Commands {
         cause: String,
         #[arg(long)]
         lesson: String,
+        #[arg(long, default_value = "", allow_hyphen_values = true)]
+        evidence: String,
+        #[arg(long)]
+        source: Option<String>,
         #[arg(long = "trigger", action = clap::ArgAction::Append)]
         triggers: Vec<String>,
         #[arg(long = "file", action = clap::ArgAction::Append)]
@@ -125,17 +129,24 @@ fn main() -> Result<()> {
                 }
             }
         }
-        Commands::SaveLesson { dir, title, outcome, cause, lesson, triggers, files, scope } => {
+        Commands::SaveLesson { dir, title, outcome, cause, lesson, evidence, source, triggers, files, scope } => {
             let mut store = KiokuStore::open(dir)?;
-            let saved = store.save(NewLesson {
+            let input = NewLesson {
                 title: &title,
                 outcome: &outcome,
                 cause: &cause,
                 lesson: &lesson,
+                evidence: &evidence,
                 triggers: &triggers,
                 files: &files,
                 scope: &scope,
-            })?;
+            };
+            let saved = if let Some(source) = source {
+                let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+                store.save_unique(&source, &now, input)?.0
+            } else {
+                store.save(input)?
+            };
             println!("{}", serde_json::to_string(&saved)?);
         }
         Commands::Invalidate { dir, id, reason, replaced_by } => {
