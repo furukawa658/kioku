@@ -45,12 +45,14 @@ fn mcp_process_invalidates_markdown_lesson() {
             "arguments":{"id":id,"reason":"superseded"}
         }
     });
+    let mut stdin = child.stdin.take().expect("child stdin");
     writeln!(
-        child.stdin.take().expect("child stdin"),
+        stdin,
         "{}",
         serde_json::to_string(&request).expect("serialize request")
     )
     .expect("send MCP request");
+    drop(stdin);
 
     let output = child.wait_with_output().expect("wait for kioku-core");
     assert!(
