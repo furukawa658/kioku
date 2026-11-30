@@ -129,8 +129,8 @@ fn extract_sections(body: &str) -> (String, String, String) {
             title = trimmed[2..].trim().to_owned();
             continue;
         }
-        if trimmed.starts_with("## ") {
-            let heading = trimmed[3..].to_lowercase();
+        if let Some(stripped) = trimmed.strip_prefix("## ") {
+            let heading = stripped.to_lowercase();
             section = if heading.contains("cause") || heading.contains("原因") {
                 Section::Cause
             } else if heading.contains("lesson") || heading.contains("教訓") {

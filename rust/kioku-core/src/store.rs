@@ -80,12 +80,12 @@ impl KiokuStore {
             let metadata = entry.metadata()?;
             let mtime_ns = metadata.modified()?.duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
             let size = metadata.len();
-            if let Some(previous) = self.cache.files.get(&rel_path) {
-                if previous.mtime_ns == mtime_ns && previous.size == size {
-                    report.reused += 1;
-                    next.insert(rel_path, previous.clone());
-                    continue;
-                }
+            if let Some(previous) = self.cache.files.get(&rel_path)
+                && previous.mtime_ns == mtime_ns && previous.size == size
+            {
+                report.reused += 1;
+                next.insert(rel_path, previous.clone());
+                continue;
             }
 
             let bytes = fs::read(path)?;
@@ -207,7 +207,7 @@ impl KiokuStore {
     }
 }
 
-pub fn rank_bm25<'a>(docs: &'a [ParsedLesson], query: &str, concept: Option<&str>, limit: usize) -> Vec<(f32, ParsedLesson)> {
+pub fn rank_bm25(docs: &[ParsedLesson], query: &str, concept: Option<&str>, limit: usize) -> Vec<(f32, ParsedLesson)> {
     let query_tokens = unique_tokens(query);
     if query_tokens.is_empty() {
         return Vec::new();
@@ -263,7 +263,7 @@ pub fn rank_bm25<'a>(docs: &'a [ParsedLesson], query: &str, concept: Option<&str
         }
     }
     ranked.sort_by(|left, right| right.0.partial_cmp(&left.0).unwrap_or(std::cmp::Ordering::Equal));
-    ranked.truncate(limit.max(1).min(100));
+    ranked.truncate(limit.clamp(1, 100));
     ranked
 }
 

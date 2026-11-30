@@ -256,7 +256,7 @@ pub fn import_legacy_database(database: &Path, target_dir: &Path) -> Result<usiz
     };
     let select = ["id", "title", "subtitle", "narrative", "text", "facts", "project", "created_at_epoch"]
         .iter().filter(|column| columns.contains(**column)).copied().collect::<Vec<_>>();
-    if !select.iter().any(|column| *column == "id") {
+    if !select.contains(&"id") {
         return Err(anyhow!("observations.id column not found"));
     }
     let sql = format!("SELECT {} FROM observations ORDER BY id", select.join(","));
