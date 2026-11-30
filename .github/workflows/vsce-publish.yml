@@ -29,30 +29,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - uses: oven-sh/setup-bun@v2
-      - name: Install root dependencies
-        working-directory: .
-        run: npm install --ignore-scripts
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test Rust core
+        working-directory: rust
+        run: cargo test --bin kioku-core
+      - name: Build Rust core
+        working-directory: rust
+        run: cargo build --release --bin kioku-core
       - run: npm ci
       - run: npm run build
-      - name: Test
-        shell: bash
-        run: |
-          set +e
-          npm test > test.log 2>&1
-          code=$?
-          if [ $code -ne 0 ]; then grep -E '^\s*not ok|error:|Error' test.log | head -15 | sed 's/^/::error::/'; fi
-          exit $code
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: test-log-${{ matrix.target }}
-          path: ${{ github.workspace }}/vscode-extension/test.log
-          if-no-files-found: warn
+      - run: npm run check
+      - run: npm test
       - run: npx @vscode/vsce package --target ${{ matrix.target }} --no-dependencies --allow-missing-repository
       - name: Verify package content
         shell: bash
-        run: node test/package-content.mjs "$(ls *.vsix)"
+        run: node test/package-content-v1.mjs "$(ls *.vsix)"
       - uses: actions/upload-artifact@v4
         with:
           name: vsix-${{ matrix.target }}

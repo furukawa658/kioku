@@ -48,6 +48,9 @@ plugin/.cli-installed
 
 plugin/scripts/claude-mem
 /rust/target/
+/vscode-extension/bin/
+/vscode-extension/*.vsix
+/run/
 
 CONTRIB_NOTES.md
 CLAUDE.local.md
