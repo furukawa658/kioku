@@ -1,35 +1,36 @@
 const path = require('node:path');
-const runtime = require('./runtime.cjs');
+const { resolveCoreExecutable } = require('./core-client.cjs');
 
-function createMcpProvider(vscode, extensionPath, runtimeApi = runtime) {
-  const options = () => runtimeApi.runtimeOptions(extensionPath, vscode.workspace.getConfiguration('kioku').get('workerUrl', ''));
-  const definition = current => {
-    const rustExecutable = process.env.KIOKU_RUST_MCP_EXE?.trim();
-    if (!rustExecutable) return { command: current.command, args: [current.mcp] };
+function createMcpProvider(vscode, extensionPath) {
+  const executable = resolveCoreExecutable(extensionPath);
+  const definition = () => {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     return {
-      command: rustExecutable,
-      args: ['--database', path.join(current.dataDir, 'claude-mem.db'), '--worker-url', current.url],
+      command: executable,
+      args: root ? ['mcp', '--project-dir', path.join(root, '.kioku')] : ['mcp'],
+      cwd: root || extensionPath,
     };
+  };
+  const configuration = () => {
+    const selected = definition();
+    return JSON.stringify({ mcpServers: { kioku: { command: selected.command, args: selected.args } } }, null, 2);
   };
   return {
     provideMcpServerDefinitions() {
-      const current = options();
-      const selected = definition(current);
-      return [new vscode.McpStdioServerDefinition('kioku (local)', selected.command, selected.args, current.overrides, current.version)];
+      const selected = definition();
+      return [new vscode.McpStdioServerDefinition('kioku (local)', selected.command, selected.args, {}, '1.0.0')];
     },
     async resolveMcpServerDefinition(server, token) {
       if (token.isCancellationRequested) return undefined;
-      const current = options();
-      await runtimeApi.ensureRuntime(current);
-      if (token.isCancellationRequested) return undefined;
-      const selected = definition(current);
+      const selected = definition();
       server.command = selected.command;
       server.args = selected.args;
-      server.env = current.overrides;
-      server.version = current.version;
-      server.cwd = vscode.Uri.file(current.root);
+      server.env = {};
+      server.version = '1.0.0';
+      server.cwd = vscode.Uri.file(selected.cwd);
       return server;
-    }
+    },
+    configuration,
   };
 }
 

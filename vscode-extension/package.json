@@ -1,8 +1,8 @@
 {
   "name": "kioku-search",
-  "displayName": "Kioku - Long-Term Memory for AI Coding Agents",
-  "description": "Offline long-term memory for AI coding agents. Save lessons from completed tasks, recall them across chats, and retire outdated notes on Windows, macOS, and Linux.",
-  "version": "0.8.2",
+  "displayName": "kioku - Automatic Error Memory for AI Agents",
+  "description": "Automatically remember terminal error fixes as Markdown and surface them in VS Code Quick Fix and Copilot MCP. Zero worker setup.",
+  "version": "1.0.0",
   "icon": "media/brain.png",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
@@ -17,52 +17,45 @@
   "engines": {
     "vscode": "^1.102.0"
   },
-  "main": "./extension.cjs",
-  "extensionKind": ["ui"],
+  "main": "./extension-v1.cjs",
+  "extensionKind": ["workspace"],
   "capabilities": {
     "untrustedWorkspaces": { "supported": false }
   },
   "categories": [
     "AI",
-    "Chat",
-    "Machine Learning"
+    "Programming Languages",
+    "Other"
   ],
   "keywords": [
-    "mcp",
-    "model context protocol",
-    "agent",
-    "copilot",
-    "claude",
-    "claude-mem",
     "memory",
     "long-term memory",
-    "context",
+    "copilot",
+    "mcp",
+    "model context protocol",
+    "markdown",
     "knowledge base",
     "lessons learned",
-    "semantic search",
-    "vector search",
-    "embeddings",
-    "onnx",
-    "sqlite",
-    "offline",
-    "local",
-    "日本語",
-    "長期記憶"
+    "debugging",
+    "quick fix",
+    "rust",
+    "日本語"
   ],
   "activationEvents": [
+    "onStartupFinished",
     "onMcpServerDefinitionProvider:kioku.local"
   ],
   "scripts": {
-    "build": "node --use-env-proxy build.mjs",
-    "test": "node --test test/*.test.mjs",
-    "check": "node --check extension.cjs && node --check runtime.cjs && node --check mcp-provider.cjs && node --check copilot.cjs && node --check local-summary.cjs && node --check language.cjs && node --check media/sidebar.js"
+    "build": "node build-v1.mjs",
+    "test": "node --test test/core-client.test.cjs test/mcp-provider-v1.test.mjs test/terminal-capture.test.cjs test/context-recall.test.cjs test/initial-learning.test.cjs",
+    "check": "node --check extension-v1.cjs && node --check core-client.cjs && node --check mcp-provider.cjs && node --check terminal-capture.cjs && node --check context-recall.cjs && node --check initial-learning.cjs && node --check media/sidebar-v1.js"
   },
   "contributes": {
     "commands": [
-      { "command": "kioku.injectInstructions", "title": "kioku: Inject Copilot Instructions" },
-      { "command": "kioku.copyMcpConfig", "title": "kioku: Copy MCP Configuration" },
-      { "command": "kioku.exportLessons", "title": "kioku: Export Project Lessons" },
-      { "command": "kioku.importLessons", "title": "kioku: Import Project Lessons" }
+      { "command": "kioku.importLegacyDatabase", "title": "kioku: Import Legacy SQLite Database" },
+      { "command": "kioku.copyMcpConfiguration", "title": "kioku: Copy MCP Configuration" },
+      { "command": "kioku.openLessonFile", "title": "kioku: Open Lesson Markdown" },
+      { "command": "kioku.applyLessonInChat", "title": "kioku: Apply Lesson in Chat" }
     ],
     "mcpServerDefinitionProviders": [
       { "id": "kioku.local", "label": "kioku local memory" }
@@ -80,7 +73,7 @@
       "kioku": [
         {
           "id": "kioku.search",
-          "name": "Memory search",
+          "name": "Lessons",
           "type": "webview"
         }
       ]
@@ -94,26 +87,26 @@
           "enumDescriptions": ["English", "Japanese"],
           "default": "en",
           "scope": "application",
-          "description": "Language of the kioku sidebar. English by default. It can also be switched from the sidebar."
+          "description": "Language used by kioku notifications."
         },
-        "kioku.copilotEnabled": {
+        "kioku.terminalAutoCapture": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "scope": "application",
-          "description": "OFF (default): local extractive script summaries with no AI credit consumption. ON: explicit, confirmed GitHub Copilot summaries, subject to your plan and model usage limits."
+          "description": "Automatically save a Markdown lesson when a failed terminal command later succeeds."
         },
-        "kioku.workerUrl": {
+        "kioku.terminalCaptureSummarization": {
           "type": "string",
-          "default": "",
-          "scope": "machine",
-          "description": "Local kioku worker URL. Leave empty to detect the existing kioku settings and installation port. Only HTTP loopback addresses are allowed."
+          "enum": ["off", "copilot"],
+          "enumDescriptions": ["Use deterministic local extraction only", "Use Copilot to summarize sanitized terminal evidence when available"],
+          "default": "off",
+          "scope": "application",
+          "description": "Optional Copilot summarization for automatically captured terminal lessons."
         }
       }
     }
   },
   "devDependencies": {
-    "@vscode/vsce": "^4.1.0",
-    "lucide-static": "^1.71.0",
-    "playwright": "^1.65.0"
+    "@vscode/vsce": "^4.1.0"
   }
 }

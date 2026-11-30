@@ -1,27 +1,167 @@
-mod mcp;
-mod search;
-mod sqlite;
-mod work_state;
+mod markdown;
+mod mcp_v1;
+mod store;
 
 use std::path::PathBuf;
 
 use anyhow::Result;
-use clap::Parser;
+use clap::{Args, Parser, Subcommand};
+
+use markdown::NewLesson;
+use store::KiokuStore;
 
 #[derive(Debug, Parser)]
-#[command(name = "kioku-core")]
-#[command(about = "Rust MCP and local SQLite search core for kioku")]
+#[command(name = "kioku-core", version)]
+#[command(about = "Markdown-native automatic memory core for AI coding agents")]
 struct Cli {
-    #[arg(long)]
-    database: Option<PathBuf>,
+    #[command(subcommand)]
+    command: Commands,
+}
 
-    #[arg(long, default_value = "http://127.0.0.1:37777")]
-    worker_url: String,
+#[derive(Debug, Subcommand)]
+enum Commands {
+    Mcp {
+        #[arg(long)]
+        project_dir: Option<PathBuf>,
+    },
+    Sync {
+        #[arg(long)]
+        dir: PathBuf,
+    },
+    List {
+        #[arg(long)]
+        dir: PathBuf,
+    },
+    Search(SearchArgs),
+    MatchContext {
+        #[arg(long)]
+        dir: PathBuf,
+        #[arg(long)]
+        files: Option<String>,
+        #[arg(long)]
+        command: Option<String>,
+        #[arg(long)]
+        error: Option<String>,
+        #[arg(long, default_value_t = false)]
+        json: bool,
+    },
+    SaveLesson {
+        #[arg(long)]
+        dir: PathBuf,
+        #[arg(long)]
+        title: String,
+        #[arg(long, default_value = "failure")]
+        outcome: String,
+        #[arg(long)]
+        cause: String,
+        #[arg(long)]
+        lesson: String,
+        #[arg(long, default_value = "", allow_hyphen_values = true)]
+        evidence: String,
+        #[arg(long)]
+        source: Option<String>,
+        #[arg(long = "trigger", action = clap::ArgAction::Append)]
+        triggers: Vec<String>,
+        #[arg(long = "file", action = clap::ArgAction::Append)]
+        files: Vec<String>,
+        #[arg(long, default_value = "project")]
+        scope: String,
+    },
+    Invalidate {
+        #[arg(long)]
+        dir: PathBuf,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        reason: String,
+        #[arg(long)]
+        replaced_by: Option<String>,
+    },
+    ImportLegacy {
+        #[arg(long)]
+        database: PathBuf,
+        #[arg(long)]
+        target_dir: PathBuf,
+    },
+}
+
+#[derive(Debug, Args)]
+struct SearchArgs {
+    #[arg(long)]
+    dir: PathBuf,
+    #[arg(long)]
+    query: String,
+    #[arg(long)]
+    concept: Option<String>,
+    #[arg(long, default_value_t = 10)]
+    limit: usize,
 }
 
 fn main() -> Result<()> {
-    let cli = Cli::parse();
-    let database = cli.database.unwrap_or_else(search::default_database_path);
-    let worker_url = std::env::var("CLAUDE_MEM_WORKER_URL").unwrap_or(cli.worker_url);
-    mcp::serve(&database, &worker_url)
+    match Cli::parse().command {
+        Commands::Mcp { project_dir } => return mcp_v1::serve(project_dir, default_user_dir()),
+        Commands::Sync { dir } => {
+            let mut store = KiokuStore::open(dir)?;
+            let report = store.sync()?;
+            println!("{}", serde_json::to_string(&report)?);
+        }
+        Commands::List { dir } => {
+            let mut store = KiokuStore::open(dir)?;
+            store.sync()?;
+            println!("{}", serde_json::to_string(&store.list_active())?);
+        }
+        Commands::Search(args) => {
+            let mut store = KiokuStore::open(args.dir)?;
+            store.sync()?;
+            let hits = store.search(&args.query, args.concept.as_deref(), args.limit);
+            println!("{}", serde_json::to_string(&hits)?);
+        }
+        Commands::MatchContext { dir, files, command, error, json } => {
+            let mut store = KiokuStore::open(dir)?;
+            store.sync()?;
+            let files: Vec<String> = files.map(|value| value.split(',').map(str::trim).filter(|value| !value.is_empty()).map(str::to_owned).collect()).unwrap_or_default();
+            let hits = store.match_context(&files, command.as_deref(), error.as_deref())?;
+            if json {
+                println!("{}", serde_json::to_string(&hits)?);
+            } else {
+                for hit in hits {
+                    println!("[{}] {}: {}", hit.meta.id, hit.title, hit.lesson);
+                }
+            }
+        }
+        Commands::SaveLesson { dir, title, outcome, cause, lesson, evidence, source, triggers, files, scope } => {
+            let mut store = KiokuStore::open(dir)?;
+            let input = NewLesson {
+                title: &title,
+                outcome: &outcome,
+                cause: &cause,
+                lesson: &lesson,
+                evidence: &evidence,
+                triggers: &triggers,
+                files: &files,
+                scope: &scope,
+            };
+            let saved = if let Some(source) = source {
+                let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+                store.save_unique(&source, &now, input)?.0
+            } else {
+                store.save(input)?
+            };
+            println!("{}", serde_json::to_string(&saved)?);
+        }
+        Commands::Invalidate { dir, id, reason, replaced_by } => {
+            let mut store = KiokuStore::open(dir)?;
+            store.sync()?;
+            println!("{{\"archived\":{}}}", store.invalidate(&id, &reason, replaced_by.as_deref())?);
+        }
+        Commands::ImportLegacy { database, target_dir } => {
+            let imported = mcp_v1::import_legacy_database(&database, &target_dir)?;
+            println!("{{\"imported\":{imported}}}");
+        }
+    }
+    Ok(())
+}
+
+fn default_user_dir() -> PathBuf {
+    dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")).join(".kioku")
 }
