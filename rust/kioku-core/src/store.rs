@@ -10,7 +10,9 @@ use globset::{GlobBuilder, GlobSetBuilder};
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
 
-use crate::markdown::{NewLesson, ParsedLesson, parse_lesson, render_existing, render_lesson, sanitize_slug};
+use crate::markdown::{
+    NewLesson, ParsedLesson, parse_lesson, render_existing, render_lesson, sanitize_slug,
+};
 
 const CACHE_VERSION: u32 = 1;
 
@@ -20,7 +22,12 @@ struct CacheLock {
 
 impl CacheLock {
     fn acquire(path: impl AsRef<Path>) -> Result<Self> {
-        let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path)?;
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)?;
         for _ in 0..200 {
             if file.try_lock_exclusive().is_ok() {
                 return Ok(Self { file });
@@ -53,7 +60,10 @@ struct CacheState {
 
 impl Default for CacheState {
     fn default() -> Self {
-        Self { version: CACHE_VERSION, files: HashMap::new() }
+        Self {
+            version: CACHE_VERSION,
+            files: HashMap::new(),
+        }
     }
 }
 
@@ -102,18 +112,32 @@ impl KiokuStore {
         let mut report = SyncReport::default();
         let mut seen = HashSet::new();
 
-        for entry in WalkDir::new(&lessons_dir).follow_links(false).into_iter().filter_map(Result::ok) {
+        for entry in WalkDir::new(&lessons_dir)
+            .follow_links(false)
+            .into_iter()
+            .filter_map(Result::ok)
+        {
             let path = entry.path();
-            if !entry.file_type().is_file() || path.extension().and_then(|value| value.to_str()) != Some("md") {
+            if !entry.file_type().is_file()
+                || path.extension().and_then(|value| value.to_str()) != Some("md")
+            {
                 continue;
             }
-            let rel_path = path.strip_prefix(&lessons_dir)?.to_string_lossy().replace('\\', "/");
+            let rel_path = path
+                .strip_prefix(&lessons_dir)?
+                .to_string_lossy()
+                .replace('\\', "/");
             seen.insert(rel_path.clone());
             let metadata = entry.metadata()?;
-            let mtime_ns = metadata.modified()?.duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+            let mtime_ns = metadata
+                .modified()?
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos();
             let size = metadata.len();
             if let Some(previous) = self.cache.files.get(&rel_path)
-                && previous.mtime_ns == mtime_ns && previous.size == size
+                && previous.mtime_ns == mtime_ns
+                && previous.size == size
             {
                 report.reused += 1;
                 next.insert(rel_path, previous.clone());
@@ -133,18 +157,33 @@ impl KiokuStore {
                 continue;
             }
 
-            let text = String::from_utf8(bytes).with_context(|| format!("lesson is not UTF-8: {}", path.display()))?;
-            let lesson = parse_lesson(&rel_path, &text).with_context(|| format!("cannot parse lesson: {}", path.display()))?;
+            let text = String::from_utf8(bytes)
+                .with_context(|| format!("lesson is not UTF-8: {}", path.display()))?;
+            let lesson = parse_lesson(&rel_path, &text)
+                .with_context(|| format!("cannot parse lesson: {}", path.display()))?;
             if lesson.meta.status == "active" {
                 if self.cache.files.contains_key(&rel_path) {
                     report.updated += 1;
                 } else {
                     report.added += 1;
                 }
-                next.insert(rel_path, FileState { hash, mtime_ns, size, lesson });
+                next.insert(
+                    rel_path,
+                    FileState {
+                        hash,
+                        mtime_ns,
+                        size,
+                        lesson,
+                    },
+                );
             }
         }
-        report.removed = self.cache.files.keys().filter(|path| !seen.contains(*path)).count();
+        report.removed = self
+            .cache
+            .files
+            .keys()
+            .filter(|path| !seen.contains(*path))
+            .count();
         self.cache.files = next;
         self.persist_cache_unlocked()?;
         Ok(report)
@@ -158,11 +197,19 @@ impl KiokuStore {
         let content = render_lesson(&input, &id, &timestamp)?;
         fs::write(self.root.join("lessons").join(&rel_path), &content)?;
         self.sync()?;
-        self.cache.files.get(&rel_path).map(|state| state.lesson.clone())
+        self.cache
+            .files
+            .get(&rel_path)
+            .map(|state| state.lesson.clone())
             .ok_or_else(|| anyhow!("saved lesson was not indexed"))
     }
 
-    pub fn save_unique(&mut self, source: &str, created_at: &str, input: NewLesson<'_>) -> Result<(ParsedLesson, bool)> {
+    pub fn save_unique(
+        &mut self,
+        source: &str,
+        created_at: &str,
+        input: NewLesson<'_>,
+    ) -> Result<(ParsedLesson, bool)> {
         let _source_lock = CacheLock::acquire(self.root.join(".cache").join("source.lock"))?;
         self.sync()?;
         if let Some(existing) = self.find_source(source)? {
@@ -180,8 +227,18 @@ impl KiokuStore {
             status: "active".to_owned(),
             outcome: crate::markdown::normalize_outcome(input.outcome).to_owned(),
             concepts: vec!["lesson".to_owned()],
-            triggers: input.triggers.iter().map(|value| value.trim().to_owned()).filter(|value| !value.is_empty()).collect(),
-            files: input.files.iter().map(|value| value.replace('\\', "/")).filter(|value| !value.is_empty()).collect(),
+            triggers: input
+                .triggers
+                .iter()
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty())
+                .collect(),
+            files: input
+                .files
+                .iter()
+                .map(|value| value.replace('\\', "/"))
+                .filter(|value| !value.is_empty())
+                .collect(),
             created_at: created_at.to_owned(),
             updated_at: created_at.to_owned(),
             superseded_by: None,
@@ -190,25 +247,50 @@ impl KiokuStore {
         };
         fs::write(
             self.root.join("lessons").join(&rel_path),
-            render_existing(&meta, input.title, input.cause, input.lesson, input.evidence)?,
+            render_existing(
+                &meta,
+                input.title,
+                input.cause,
+                input.lesson,
+                input.evidence,
+            )?,
         )?;
         self.sync()?;
-        let saved = self.cache.files.get(&rel_path).map(|state| state.lesson.clone())
+        let saved = self
+            .cache
+            .files
+            .get(&rel_path)
+            .map(|state| state.lesson.clone())
             .ok_or_else(|| anyhow!("saved lesson was not indexed"))?;
         Ok((saved, true))
     }
 
     pub fn find_source(&self, source: &str) -> Result<Option<ParsedLesson>> {
-        if let Some(existing) = self.cache.files.values().find(|state| state.lesson.meta.source.as_deref() == Some(source)) {
+        if let Some(existing) = self
+            .cache
+            .files
+            .values()
+            .find(|state| state.lesson.meta.source.as_deref() == Some(source))
+        {
             return Ok(Some(existing.lesson.clone()));
         }
-        for entry in WalkDir::new(self.root.join("archive")).follow_links(false).into_iter().filter_map(Result::ok) {
+        for entry in WalkDir::new(self.root.join("archive"))
+            .follow_links(false)
+            .into_iter()
+            .filter_map(Result::ok)
+        {
             let path = entry.path();
-            if !entry.file_type().is_file() || path.extension().and_then(|value| value.to_str()) != Some("md") {
+            if !entry.file_type().is_file()
+                || path.extension().and_then(|value| value.to_str()) != Some("md")
+            {
                 continue;
             }
-            let text = fs::read_to_string(path).with_context(|| format!("archive is not readable: {}", path.display()))?;
-            let rel_path = path.strip_prefix(self.root.join("archive"))?.to_string_lossy().replace('\\', "/");
+            let text = fs::read_to_string(path)
+                .with_context(|| format!("archive is not readable: {}", path.display()))?;
+            let rel_path = path
+                .strip_prefix(self.root.join("archive"))?
+                .to_string_lossy()
+                .replace('\\', "/");
             let archived = crate::markdown::parse_lesson(&rel_path, &text)?;
             if archived.meta.source.as_deref() == Some(source) {
                 return Ok(Some(archived));
@@ -218,12 +300,22 @@ impl KiokuStore {
     }
 
     pub fn list_active(&self) -> Vec<ParsedLesson> {
-        let mut lessons = self.cache.files.values().map(|state| state.lesson.clone()).collect::<Vec<_>>();
+        let mut lessons = self
+            .cache
+            .files
+            .values()
+            .map(|state| state.lesson.clone())
+            .collect::<Vec<_>>();
         lessons.sort_by(|left, right| right.meta.created_at.cmp(&left.meta.created_at));
         lessons
     }
 
-    pub fn match_context(&self, active_files: &[String], command: Option<&str>, error: Option<&str>) -> Result<Vec<ParsedLesson>> {
+    pub fn match_context(
+        &self,
+        active_files: &[String],
+        command: Option<&str>,
+        error: Option<&str>,
+    ) -> Result<Vec<ParsedLesson>> {
         let command = command.unwrap_or_default().to_lowercase();
         let error = error.unwrap_or_default().to_lowercase();
         let mut results = Vec::new();
@@ -235,15 +327,28 @@ impl KiokuStore {
                 for pattern in &lesson.meta.files {
                     let normalized = pattern.replace('\\', "/");
                     let case_insensitive = cfg!(any(target_os = "windows", target_os = "macos"));
-                    if let Ok(glob) = GlobBuilder::new(&normalized).literal_separator(true).case_insensitive(case_insensitive).build() {
+                    if let Ok(glob) = GlobBuilder::new(&normalized)
+                        .literal_separator(true)
+                        .case_insensitive(case_insensitive)
+                        .build()
+                    {
                         builder.add(glob);
                     }
                 }
-                builder.build().map(|globset| active_files.iter().any(|file| {
-                    let normalized = file.replace('\\', "/");
-                    lesson.meta.files.iter().any(|pattern| pattern.replace('\\', "/") == normalized)
-                        || globset.is_match(normalized)
-                })).unwrap_or(false)
+                builder
+                    .build()
+                    .map(|globset| {
+                        active_files.iter().any(|file| {
+                            let normalized = file.replace('\\', "/");
+                            lesson
+                                .meta
+                                .files
+                                .iter()
+                                .any(|pattern| pattern.replace('\\', "/") == normalized)
+                                || globset.is_match(normalized)
+                        })
+                    })
+                    .unwrap_or(false)
             };
             let trigger_match = lesson.meta.triggers.iter().any(|trigger| {
                 let trigger = trigger.to_lowercase();
@@ -257,12 +362,28 @@ impl KiokuStore {
         Ok(results)
     }
 
-    pub fn search(&self, query: &str, concept: Option<&str>, limit: usize) -> Vec<(f32, ParsedLesson)> {
+    pub fn search(
+        &self,
+        query: &str,
+        concept: Option<&str>,
+        limit: usize,
+    ) -> Vec<(f32, ParsedLesson)> {
         rank_bm25(&self.list_active(), query, concept, limit)
     }
 
-    pub fn invalidate(&mut self, id: &str, reason: &str, replaced_by: Option<&str>) -> Result<bool> {
-        let Some((rel_path, state)) = self.cache.files.iter().find(|(_, state)| state.lesson.meta.id == id).map(|(path, state)| (path.clone(), state.clone())) else {
+    pub fn invalidate(
+        &mut self,
+        id: &str,
+        reason: &str,
+        replaced_by: Option<&str>,
+    ) -> Result<bool> {
+        let Some((rel_path, state)) = self
+            .cache
+            .files
+            .iter()
+            .find(|(_, state)| state.lesson.meta.id == id)
+            .map(|(path, state)| (path.clone(), state.clone()))
+        else {
             return Ok(false);
         };
         let source = self.root.join("lessons").join(&rel_path);
@@ -272,7 +393,13 @@ impl KiokuStore {
         meta.updated_at = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         meta.invalidation_reason = (!reason.trim().is_empty()).then(|| reason.trim().to_owned());
         meta.superseded_by = replaced_by.map(str::to_owned);
-        let content = render_existing(&meta, &state.lesson.title, &state.lesson.cause, &state.lesson.lesson, &state.lesson.evidence)?;
+        let content = render_existing(
+            &meta,
+            &state.lesson.title,
+            &state.lesson.cause,
+            &state.lesson.lesson,
+            &state.lesson.evidence,
+        )?;
         fs::create_dir_all(destination.parent().context("archive path has no parent")?)?;
         fs::write(&source, content)?;
         fs::rename(&source, &destination)?;
@@ -283,7 +410,11 @@ impl KiokuStore {
     fn persist_cache_unlocked(&self) -> Result<()> {
         let cache_dir = self.root.join(".cache");
         let target = cache_dir.join("index.json");
-        let temporary = cache_dir.join(format!("index-{}-{}.json.tmp", std::process::id(), ulid::Ulid::new()));
+        let temporary = cache_dir.join(format!(
+            "index-{}-{}.json.tmp",
+            std::process::id(),
+            ulid::Ulid::new()
+        ));
         let bytes = serde_json::to_vec(&self.cache)?;
         fs::write(&temporary, bytes)?;
         if target.exists() {
@@ -294,18 +425,31 @@ impl KiokuStore {
     }
 }
 
-pub fn rank_bm25(docs: &[ParsedLesson], query: &str, concept: Option<&str>, limit: usize) -> Vec<(f32, ParsedLesson)> {
+pub fn rank_bm25(
+    docs: &[ParsedLesson],
+    query: &str,
+    concept: Option<&str>,
+    limit: usize,
+) -> Vec<(f32, ParsedLesson)> {
     let query_tokens = unique_tokens(query);
     if query_tokens.is_empty() {
         return Vec::new();
     }
-    struct Stats<'a> { lesson: &'a ParsedLesson, tf: HashMap<String, f32>, len: f32 }
+    struct Stats<'a> {
+        lesson: &'a ParsedLesson,
+        tf: HashMap<String, f32>,
+        len: f32,
+    }
     let mut stats = Vec::new();
     let mut document_frequency = HashMap::new();
     let mut total_len = 0.0;
     for lesson in docs {
         if let Some(concept) = concept
-            && !lesson.meta.concepts.iter().any(|item| item.eq_ignore_ascii_case(concept))
+            && !lesson
+                .meta
+                .concepts
+                .iter()
+                .any(|item| item.eq_ignore_ascii_case(concept))
         {
             continue;
         }
@@ -341,7 +485,9 @@ pub fn rank_bm25(docs: &[ParsedLesson], query: &str, concept: Option<&str>, limi
         let lowered_query = query.to_lowercase();
         for trigger in &item.lesson.meta.triggers {
             let trigger = trigger.to_lowercase();
-            if !trigger.is_empty() && (lowered_query.contains(&trigger) || trigger.contains(&lowered_query)) {
+            if !trigger.is_empty()
+                && (lowered_query.contains(&trigger) || trigger.contains(&lowered_query))
+            {
                 score += 4.0;
             }
         }
@@ -349,7 +495,12 @@ pub fn rank_bm25(docs: &[ParsedLesson], query: &str, concept: Option<&str>, limi
             ranked.push((score, item.lesson.clone()));
         }
     }
-    ranked.sort_by(|left, right| right.0.partial_cmp(&left.0).unwrap_or(std::cmp::Ordering::Equal));
+    ranked.sort_by(|left, right| {
+        right
+            .0
+            .partial_cmp(&left.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     ranked.truncate(limit.clamp(1, 100));
     ranked
 }
@@ -429,10 +580,21 @@ mod tests {
         let saved = store.save(input).unwrap();
         assert_eq!(store.search("no-dependencies", Some("lesson"), 5).len(), 1);
         assert_eq!(store.search("パッケージ肥大化", None, 5).len(), 1);
-        assert_eq!(store.match_context(&["vscode-extension/package.json".to_owned()], None, None).unwrap().len(), 1);
+        assert_eq!(
+            store
+                .match_context(&["vscode-extension/package.json".to_owned()], None, None)
+                .unwrap()
+                .len(),
+            1
+        );
         assert!(store.invalidate(&saved.meta.id, "replaced", None).unwrap());
         assert!(store.list_active().is_empty());
-        assert!(temp.path().join(".kioku/archive").join(saved.rel_path).exists());
+        assert!(
+            temp.path()
+                .join(".kioku/archive")
+                .join(saved.rel_path)
+                .exists()
+        );
     }
 
     #[test]
@@ -440,28 +602,39 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join(".kioku");
         let barrier = std::sync::Arc::new(std::sync::Barrier::new(3));
-        let handles = (0..3).map(|_| {
-            let root = root.clone();
-            let barrier = barrier.clone();
-            std::thread::spawn(move || {
-                let mut store = KiokuStore::open(&root).unwrap();
-                let input = NewLesson {
-                    title: "one source",
-                    outcome: "failure",
-                    cause: "same resolution raced",
-                    lesson: "write once",
-                    evidence: "- Exit 1 -> 0",
-                    triggers: &["race".to_owned()],
-                    files: &[],
-                    scope: "project",
-                };
-                barrier.wait();
-                store.save_unique("terminal:race", "2026-11-30T00:00:00Z", input).unwrap()
+        let handles = (0..3)
+            .map(|_| {
+                let root = root.clone();
+                let barrier = barrier.clone();
+                std::thread::spawn(move || {
+                    let mut store = KiokuStore::open(&root).unwrap();
+                    let input = NewLesson {
+                        title: "one source",
+                        outcome: "failure",
+                        cause: "same resolution raced",
+                        lesson: "write once",
+                        evidence: "- Exit 1 -> 0",
+                        triggers: &["race".to_owned()],
+                        files: &[],
+                        scope: "project",
+                    };
+                    barrier.wait();
+                    store
+                        .save_unique("terminal:race", "2026-11-30T00:00:00Z", input)
+                        .unwrap()
+                })
             })
-        }).collect::<Vec<_>>();
-        let results = handles.into_iter().map(|handle| handle.join().unwrap()).collect::<Vec<_>>();
+            .collect::<Vec<_>>();
+        let results = handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap())
+            .collect::<Vec<_>>();
         assert_eq!(results.iter().filter(|(_, created)| *created).count(), 1);
-        assert!(results.iter().all(|(lesson, _)| lesson.meta.source.as_deref() == Some("terminal:race")));
+        assert!(
+            results
+                .iter()
+                .all(|(lesson, _)| lesson.meta.source.as_deref() == Some("terminal:race"))
+        );
         let mut store = KiokuStore::open(&root).unwrap();
         store.sync().unwrap();
         assert_eq!(store.list_active().len(), 1);
@@ -483,17 +656,19 @@ mod tests {
         };
         KiokuStore::open(&root).unwrap().save(input).unwrap();
         let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
-        let handles = (0..2).map(|_| {
-            let root = root.clone();
-            let barrier = barrier.clone();
-            std::thread::spawn(move || {
-                let mut store = KiokuStore::open(&root).unwrap();
-                barrier.wait();
-                for _ in 0..5 {
-                    store.sync().unwrap();
-                }
+        let handles = (0..2)
+            .map(|_| {
+                let root = root.clone();
+                let barrier = barrier.clone();
+                std::thread::spawn(move || {
+                    let mut store = KiokuStore::open(&root).unwrap();
+                    barrier.wait();
+                    for _ in 0..5 {
+                        store.sync().unwrap();
+                    }
+                })
             })
-        }).collect::<Vec<_>>();
+            .collect::<Vec<_>>();
         for handle in handles {
             handle.join().unwrap();
         }

@@ -32,10 +32,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Test Rust core
         working-directory: rust
-        run: cargo test --bin kioku-core
+        run: cargo test --locked --workspace --all-targets
       - name: Build Rust core
         working-directory: rust
-        run: cargo build --release --bin kioku-core
+        run: cargo build --release --locked --package kioku-core
       - run: npm ci
       - run: npm run build
       - run: npm run check
@@ -67,14 +67,34 @@ jobs:
           merge-multiple: true
       - name: Check all five VSIX are present
         run: test "$(ls vsix/*.vsix | wc -l)" -eq 5
-      - name: Create GitHub Release
+      - name: Resolve release version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./vscode-extension/package.json').version")
+          echo "value=v${VERSION}" >> "$GITHUB_OUTPUT"
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" vsix/*.vsix --title "$GITHUB_REF_NAME" --generate-notes
+          RELEASE_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_VERSION" vsix/*.vsix --clobber
+          else
+            gh release create "$RELEASE_VERSION" vsix/*.vsix --title "$RELEASE_VERSION" --generate-notes --target "$GITHUB_SHA"
+          fi
       - name: Publish to Marketplace
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
           for f in vsix/*.vsix; do
-            npx @vscode/vsce publish --packagePath "$f"
+            if output=$(npx @vscode/vsce publish --packagePath "$f" 2>&1); then
+              printf '%s\n' "$output"
+            else
+              printf '%s\n' "$output"
+              if [[ "$output" == *"already exists"* ]]; then
+                echo "Skipping already-published target: $f"
+                continue
+              fi
+              exit 1
+            fi
           done

@@ -1,3 +1,0 @@
-agent-framework-core==1.25.0
-mcp==2.3.0
-tenacity==9.1.4

@@ -1,6 +1,7 @@
 mod markdown;
 mod mcp_v1;
 mod store;
+mod terminal;
 
 use std::path::PathBuf;
 
@@ -77,9 +78,11 @@ enum Commands {
         #[arg(long)]
         replaced_by: Option<String>,
     },
-    ImportLegacy {
+    TerminalEvent,
+    PrepareTerminalLesson,
+    SeedGit {
         #[arg(long)]
-        database: PathBuf,
+        workspace_dir: PathBuf,
         #[arg(long)]
         target_dir: PathBuf,
     },
@@ -116,10 +119,25 @@ fn main() -> Result<()> {
             let hits = store.search(&args.query, args.concept.as_deref(), args.limit);
             println!("{}", serde_json::to_string(&hits)?);
         }
-        Commands::MatchContext { dir, files, command, error, json } => {
+        Commands::MatchContext {
+            dir,
+            files,
+            command,
+            error,
+            json,
+        } => {
             let mut store = KiokuStore::open(dir)?;
             store.sync()?;
-            let files: Vec<String> = files.map(|value| value.split(',').map(str::trim).filter(|value| !value.is_empty()).map(str::to_owned).collect()).unwrap_or_default();
+            let files: Vec<String> = files
+                .map(|value| {
+                    value
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|value| !value.is_empty())
+                        .map(str::to_owned)
+                        .collect()
+                })
+                .unwrap_or_default();
             let hits = store.match_context(&files, command.as_deref(), error.as_deref())?;
             if json {
                 println!("{}", serde_json::to_string(&hits)?);
@@ -129,7 +147,18 @@ fn main() -> Result<()> {
                 }
             }
         }
-        Commands::SaveLesson { dir, title, outcome, cause, lesson, evidence, source, triggers, files, scope } => {
+        Commands::SaveLesson {
+            dir,
+            title,
+            outcome,
+            cause,
+            lesson,
+            evidence,
+            source,
+            triggers,
+            files,
+            scope,
+        } => {
             let mut store = KiokuStore::open(dir)?;
             let input = NewLesson {
                 title: &title,
@@ -149,19 +178,46 @@ fn main() -> Result<()> {
             };
             println!("{}", serde_json::to_string(&saved)?);
         }
-        Commands::Invalidate { dir, id, reason, replaced_by } => {
+        Commands::Invalidate {
+            dir,
+            id,
+            reason,
+            replaced_by,
+        } => {
             let mut store = KiokuStore::open(dir)?;
             store.sync()?;
-            println!("{{\"archived\":{}}}", store.invalidate(&id, &reason, replaced_by.as_deref())?);
+            println!(
+                "{{\"archived\":{}}}",
+                store.invalidate(&id, &reason, replaced_by.as_deref())?
+            );
         }
-        Commands::ImportLegacy { database, target_dir } => {
-            let imported = mcp_v1::import_legacy_database(&database, &target_dir)?;
-            println!("{{\"imported\":{imported}}}");
+        Commands::TerminalEvent => {
+            let input = terminal::read_json::<terminal::TerminalEventInput>()?;
+            println!(
+                "{}",
+                serde_json::to_string(&terminal::analyze_event(input))?
+            );
+        }
+        Commands::PrepareTerminalLesson => {
+            let input = terminal::read_json::<terminal::TerminalLessonInput>()?;
+            println!(
+                "{}",
+                serde_json::to_string(&terminal::prepare_lesson(input))?
+            );
+        }
+        Commands::SeedGit {
+            workspace_dir,
+            target_dir,
+        } => {
+            let report = terminal::seed_git(&workspace_dir, &target_dir)?;
+            println!("{}", serde_json::to_string(&report)?);
         }
     }
     Ok(())
 }
 
 fn default_user_dir() -> PathBuf {
-    dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")).join(".kioku")
+    dirs::home_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(".kioku")
 }

@@ -18,7 +18,7 @@ function createMcpProvider(vscode, extensionPath) {
   return {
     provideMcpServerDefinitions() {
       const selected = definition();
-      return [new vscode.McpStdioServerDefinition('kioku (local)', selected.command, selected.args, {}, '1.0.0')];
+      return [new vscode.McpStdioServerDefinition('Kioku (local)', selected.command, selected.args, {}, '1.0.1')];
     },
     async resolveMcpServerDefinition(server, token) {
       if (token.isCancellationRequested) return undefined;

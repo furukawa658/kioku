@@ -1,13 +1,9 @@
-Claude-Mem
-Copyright 2026 Alex Newman
+Kioku
+Copyright 2026 furukawa658
 
-This product includes software developed for the Claude-Mem project.
+This product contains code originally derived from the Apache-2.0 licensed
+Claude-Mem project. Copyright 2026 Alex Newman.
 
-Licensed under the Apache License, Version 2.0.
-
-If other attributions are required by dependencies or included code, add them here.
-
-kioku
-This project is a modified fork of Claude-Mem (https://github.com/thedotmack/claude-mem), Copyright 2026 Alex Newman, licensed under the Apache License, Version 2.0. Modifications: lesson fields (outcome/cause/lesson), JS cosine vector search replacing sqlite-vec, VS Code extension with English/Japanese sidebar.
-
-This project is not affiliated with the Claude-Mem project or cmem.ai.
+That attribution is retained for license compliance only. The Kioku runtime,
+project configuration, extension packaging, and build workflows are now a
+separate Rust-native implementation under the name Kioku.
