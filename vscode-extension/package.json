@@ -2,7 +2,7 @@
   "name": "kioku-search",
   "displayName": "Kioku - Automatic Error Memory for AI Agents",
   "description": "Automatically remember terminal error fixes as Markdown and surface them in VS Code Quick Fix and Copilot MCP. Zero worker setup.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "icon": "media/brain.png",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
