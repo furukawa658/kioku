@@ -1,36 +1,63 @@
-# Kioku - Automatic Error Memory for VS Code
+<p align="center"><img src="media/brain.png" alt="Kioku icon" width="128"></p>
+
+# Kioku - Zero-Setup Error Memory for VS Code and AI Agents
 
 **Stop fixing the same build error twice.**
 
-Kioku watches VS Code terminal failures, remembers how they were resolved as Markdown, and recalls the fix through Quick Fix, status-bar hints, terminal warnings, and Copilot MCP.
+Kioku watches VS Code terminal failures, captures how a failing command was fixed, and recalls that lesson the next time a related error appears. Lessons are readable local Markdown, so developers can review, edit, and commit them to share the team's hard-won fixes.
 
-The extension ships one native Rust core plus a small VS Code interface. It requires no Bun runtime, worker port, model download, or database server.
+**Native Rust core** | **No worker setup** | **No database** | **100% local** | **Built-in MCP**
 
-## Try It
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) | [GitHub repository](https://github.com/furukawa658/kioku)
 
-1. Install `Kioku` with `ext install ShunsukeF.kioku-search` and open a trusted workspace.
-2. Run a build or test command. If it fails, fix the workspace and rerun the same command successfully.
-3. Kioku stores the failure, successful command, changed files, and bounded Git diff under `.kioku/lessons/`.
-4. When a related error appears, Kioku offers the previous lesson through Quick Fix or a terminal warning.
+![Kioku automatically captures a successful fix and recalls it on the next failure](media/kioku-demo.gif)
 
-## Features
+## Install in 30 seconds
 
-- Automatic recovery capture through VS Code Shell Integration.
-- Rust parsing for command families, ANSI output, sensitive values, Git evidence, and deterministic lesson generation.
-- Bilingual BM25 and CJK bigram search implemented in Rust.
-- Readable Markdown lessons in `.kioku/lessons/*.md` and `~/.kioku/lessons/*.md`.
-- Native MCP tools: `search_lessons`, `match_context`, `save_lesson`, and `invalidate_lesson`.
-- Optional Copilot summarization; deterministic local extraction is the default.
+```text
+ext install ShunsukeF.kioku-search
+```
 
-## Storage and Privacy
+1. Open a trusted workspace and run a build or test command.
+2. Fix the failure and rerun the command successfully.
+3. Kioku saves a Markdown lesson under `.kioku/lessons/`.
+4. The next matching error surfaces the lesson through Quick Fix, terminal hints, or Copilot MCP.
+
+## Why Kioku
+
+- **Prevents repeated debugging loops.** Recall a previous successful fix from the same failure signature.
+- **Zero runtime ceremony.** One native Rust core replaces separate workers, ports, model downloads, and databases.
+- **Memory your team can read.** Commit `.kioku/lessons/` to Git instead of locking lessons in a proprietary database.
+- **Built for coding agents.** Native MCP tools expose `search_lessons`, `match_context`, `save_lesson`, and `invalidate_lesson`.
+- **English and Japanese search.** Local BM25 and CJK bigram matching work without an external search service.
+- **Private by default.** No cloud sync or telemetry; likely secret-bearing commands are excluded from capture.
+
+## What a lesson looks like
+
+```markdown
+---
+command: cargo test --workspace
+error_signature: "error[E0382]: borrow of moved value: `config`"
+resolved_at: 2026-12-01T12:30:00Z
+---
+
+# Fix: Borrow of moved value `config`
+
+## Root Cause
+`config` was moved into the worker closure before the metrics logger read it.
+
+## Resolution
+- Clone `config.endpoint` before moving `config` into the closure.
+- Git evidence: `src/main.rs`
+```
+
+## Storage and privacy
 
 - Project memory: `<workspace>/.kioku/`
 - User memory: `%USERPROFILE%\.kioku` or `~/.kioku/`
-- No cloud sync, telemetry, conversation harvesting, or external search service.
-- Commands containing likely secrets are not captured.
+- Markdown is the source of truth; the local cache is derived state.
 - Automatic capture can be disabled with `kioku.terminalAutoCapture`.
-
-Do not store credentials, private customer data, or other secrets in lessons.
+- Do not store credentials, private customer data, or other secrets in lessons.
 
 ## Build
 
@@ -42,13 +69,11 @@ npm --prefix vscode-extension run check
 npm --prefix vscode-extension test
 ```
 
-## Supported Platforms
+## Requirements
 
-- Windows x64
-- macOS x64 and arm64
-- Linux x64 and arm64
-
-VS Code 1.102 or later is required.
+- VS Code 1.102 or later
+- Windows x64, macOS x64 or arm64, or Linux x64 or arm64
+- A trusted workspace for terminal capture
 
 ## License
 
