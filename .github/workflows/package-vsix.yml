@@ -13,22 +13,31 @@ jobs:
         include:
           - { os: windows-latest, target: win32-x64 }
           - { os: macos-15-intel, target: darwin-x64 }
-          - { os: macos-latest, target: darwin-arm64 }
+          - { os: macos-15-intel, target: darwin-arm64, core_source: ../rust/target/aarch64-apple-darwin/release/kioku-core }
           - { os: ubuntu-latest, target: linux-x64 }
           - { os: ubuntu-24.04-arm, target: linux-arm64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Install Darwin ARM64 Rust target
+        if: matrix.target == 'darwin-arm64'
+        run: rustup target add aarch64-apple-darwin
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - name: Test Rust core
         run: cargo test --manifest-path rust/Cargo.toml --locked --workspace --all-targets
       - name: Build Rust core
+        if: matrix.target != 'darwin-arm64'
         run: cargo build --manifest-path rust/Cargo.toml --release --locked --package kioku-core
+      - name: Cross-build Darwin ARM64 Rust core
+        if: matrix.target == 'darwin-arm64'
+        run: cargo build --manifest-path rust/Cargo.toml --release --locked --package kioku-core --target aarch64-apple-darwin
       - name: Test extension
         working-directory: vscode-extension
+        env:
+          KIOKU_CORE_SOURCE: ${{ matrix.core_source }}
         run: |
           npm ci
           npm run build
