@@ -69,7 +69,9 @@ jobs:
         run: test "$(ls vsix/*.vsix | wc -l)" -eq 5
       - name: Resolve release version
         id: version
-        run: echo "value=v$(node -p 'require("./vscode-extension/package.json").version')" >> "$GITHUB_OUTPUT"
+        run: |
+          VERSION=$(node -p "require('./vscode-extension/package.json').version")
+          echo "value=v${VERSION}" >> "$GITHUB_OUTPUT"
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
