@@ -56,4 +56,10 @@ const valid = os === 'win32' ? magic.startsWith('4d5a') : os === 'darwin'
   ? ['cffaedfe', 'cafebabe', 'bebafeca'].some(prefix => magic.startsWith(prefix))
   : magic.startsWith('7f454c46');
 assert.ok(valid, `Unexpected binary header for ${target}: ${magic}`);
+if (os === 'darwin') {
+  assert.equal(magic, 'cffaedfe', `Expected a 64-bit thin Mach-O for ${target}`);
+  const cpuType = content.readUInt32LE(4);
+  const expectedCpuType = target === 'darwin-arm64' ? 0x0100000c : 0x01000007;
+  assert.equal(cpuType, expectedCpuType, `Unexpected Mach-O CPU type for ${target}: 0x${cpuType.toString(16)}`);
+}
 console.log(`PACKAGE_CONTENT_OK files=${entries.size} bytes=${archiveBytes} target=${target}`);
