@@ -38,7 +38,7 @@ for (const forbidden of ['runtime/', '/node_modules/', '/test/', '.db', legacyNa
   assert.ok(![...entries.keys()].some(name => name.includes(forbidden)), `Forbidden package entry: ${forbidden}`);
 }
 const pkg = JSON.parse(entries.get('extension/package.json'));
-assert.equal(pkg.version, '1.0.1');
+assert.equal(pkg.version, '1.0.2');
 assert.equal(pkg.main, './extension-v1.cjs');
 assert.equal(pkg.extensionKind[0], 'workspace');
 assert.equal(pkg.contributes.configuration.properties['kioku.terminalAutoCapture'].default, true);
