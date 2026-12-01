@@ -30,16 +30,16 @@ class KiokuQuickFixProvider {
       for (const lesson of lessons.items) {
         if (seen.has(lesson.meta.id)) continue;
         seen.add(lesson.meta.id);
-        const open = new this.vscode.CodeAction(`kioku: Open "${lesson.title}"`, this.vscode.CodeActionKind.QuickFix);
+        const open = new this.vscode.CodeAction(`Kioku: Open "${lesson.title}"`, this.vscode.CodeActionKind.QuickFix);
         open.diagnostics = [diagnostic];
-        open.command = { command: 'kioku.openLessonFile', title: 'Open kioku lesson', arguments: [lessonFilePath(lesson)] };
+        open.command = { command: 'kioku.openLessonFile', title: 'Open Kioku lesson', arguments: [lessonFilePath(lesson)] };
         actions.push(open);
 
-        const apply = new this.vscode.CodeAction(`kioku: Ask Copilot to apply "${lesson.title}"`, this.vscode.CodeActionKind.QuickFix);
+        const apply = new this.vscode.CodeAction(`Kioku: Ask Copilot to apply "${lesson.title}"`, this.vscode.CodeActionKind.QuickFix);
         apply.diagnostics = [diagnostic];
         apply.isPreferred = true;
         apply.command = {
-          command: 'kioku.applyLessonInChat', title: 'Apply kioku lesson',
+          command: 'kioku.applyLessonInChat', title: 'Apply Kioku lesson',
           arguments: [lesson, document.uri, diagnostic],
         };
         actions.push(apply);
@@ -72,7 +72,7 @@ function registerContextRecall(vscode, context, client) {
       const file = vscode.workspace.asRelativePath(uri, false);
       await vscode.commands.executeCommand('workbench.action.chat.open', {
         query: [
-          `Fix ${file}:${diagnostic.range.start.line + 1} using this kioku lesson.`,
+          `Fix ${file}:${diagnostic.range.start.line + 1} using this Kioku lesson.`,
           `Error: ${diagnostic.message}`,
           `Cause: ${lesson.cause}`,
           `Lesson: ${lesson.lesson}`,
@@ -89,7 +89,7 @@ function registerContextRecall(vscode, context, client) {
     const relativePath = vscode.workspace.asRelativePath(editor.document.uri, false).replace(/\\/g, '/');
     const lessons = await client.matchContext({ activeFiles: [relativePath] }).catch(() => []);
     if (!lessons.length) return;
-    status.text = `$(warning) kioku ${lessons.length}`;
+    status.text = `$(warning) Kioku ${lessons.length}`;
     status.tooltip = lessons.map(lesson => lesson.title).join('\n');
     status.command = { command: 'kioku.openLessonFile', arguments: [lessonFilePath(lessons[0])] };
     status.show();

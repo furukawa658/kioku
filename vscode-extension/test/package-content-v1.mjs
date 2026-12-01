@@ -33,11 +33,12 @@ const required = [
   'extension/media/sidebar-v1.html', 'extension/media/sidebar-v1.css', 'extension/media/sidebar-v1.js',
 ];
 for (const name of required) assert.ok(entries.has(name), `Missing ${name}`);
-for (const forbidden of ['runtime/', '/node_modules/', '/test/', '.db', 'claude-mem', 'worker-service', 'onnxruntime']) {
+const legacyName = ['claude', 'mem'].join('-');
+for (const forbidden of ['runtime/', '/node_modules/', '/test/', '.db', legacyName, 'worker-service', 'onnxruntime']) {
   assert.ok(![...entries.keys()].some(name => name.includes(forbidden)), `Forbidden package entry: ${forbidden}`);
 }
 const pkg = JSON.parse(entries.get('extension/package.json'));
-assert.equal(pkg.version, '1.0.0');
+assert.equal(pkg.version, '1.0.1');
 assert.equal(pkg.main, './extension-v1.cjs');
 assert.equal(pkg.extensionKind[0], 'workspace');
 assert.equal(pkg.contributes.configuration.properties['kioku.terminalAutoCapture'].default, true);

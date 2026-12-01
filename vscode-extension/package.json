@@ -1,8 +1,8 @@
 {
   "name": "kioku-search",
-  "displayName": "kioku - Automatic Error Memory for AI Agents",
+  "displayName": "Kioku - Automatic Error Memory for AI Agents",
   "description": "Automatically remember terminal error fixes as Markdown and surface them in VS Code Quick Fix and Copilot MCP. Zero worker setup.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "icon": "media/brain.png",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
@@ -18,9 +18,13 @@
     "vscode": "^1.102.0"
   },
   "main": "./extension-v1.cjs",
-  "extensionKind": ["workspace"],
+  "extensionKind": [
+    "workspace"
+  ],
   "capabilities": {
-    "untrustedWorkspaces": { "supported": false }
+    "untrustedWorkspaces": {
+      "supported": false
+    }
   },
   "categories": [
     "AI",
@@ -52,19 +56,30 @@
   },
   "contributes": {
     "commands": [
-      { "command": "kioku.importLegacyDatabase", "title": "kioku: Import Legacy SQLite Database" },
-      { "command": "kioku.copyMcpConfiguration", "title": "kioku: Copy MCP Configuration" },
-      { "command": "kioku.openLessonFile", "title": "kioku: Open Lesson Markdown" },
-      { "command": "kioku.applyLessonInChat", "title": "kioku: Apply Lesson in Chat" }
+      {
+        "command": "kioku.copyMcpConfiguration",
+        "title": "Kioku: Copy MCP Configuration"
+      },
+      {
+        "command": "kioku.openLessonFile",
+        "title": "Kioku: Open Lesson Markdown"
+      },
+      {
+        "command": "kioku.applyLessonInChat",
+        "title": "Kioku: Apply Lesson in Chat"
+      }
     ],
     "mcpServerDefinitionProviders": [
-      { "id": "kioku.local", "label": "kioku local memory" }
+      {
+        "id": "kioku.local",
+        "label": "Kioku local memory"
+      }
     ],
     "viewsContainers": {
       "activitybar": [
         {
           "id": "kioku",
-          "title": "kioku",
+          "title": "Kioku",
           "icon": "media/brain.svg"
         }
       ]
@@ -79,15 +94,21 @@
       ]
     },
     "configuration": {
-      "title": "kioku",
+      "title": "Kioku",
       "properties": {
         "kioku.language": {
           "type": "string",
-          "enum": ["en", "ja"],
-          "enumDescriptions": ["English", "Japanese"],
+          "enum": [
+            "en",
+            "ja"
+          ],
+          "enumDescriptions": [
+            "English",
+            "Japanese"
+          ],
           "default": "en",
           "scope": "application",
-          "description": "Language used by kioku notifications."
+          "description": "Language used by Kioku notifications."
         },
         "kioku.terminalAutoCapture": {
           "type": "boolean",
@@ -97,8 +118,14 @@
         },
         "kioku.terminalCaptureSummarization": {
           "type": "string",
-          "enum": ["off", "copilot"],
-          "enumDescriptions": ["Use deterministic local extraction only", "Use Copilot to summarize sanitized terminal evidence when available"],
+          "enum": [
+            "off",
+            "copilot"
+          ],
+          "enumDescriptions": [
+            "Use deterministic local extraction only",
+            "Use Copilot to summarize sanitized terminal evidence when available"
+          ],
           "default": "off",
           "scope": "application",
           "description": "Optional Copilot summarization for automatically captured terminal lessons."

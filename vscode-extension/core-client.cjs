@@ -1,4 +1,4 @@
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -20,6 +20,7 @@ class KiokuCoreClient {
     this.userDir = path.join(os.homedir(), '.kioku');
     this.executable = dependencies.executable || resolveCoreExecutable(extensionPath);
     this.execFile = dependencies.execFile || execFileAsync;
+    this.runJson = dependencies.runJson;
   }
 
   async run(args, cwd = this.workspaceRoot || os.homedir()) {
@@ -31,6 +32,43 @@ class KiokuCoreClient {
     });
     const text = String(stdout).trim();
     return text ? JSON.parse(text) : null;
+  }
+
+  async input(args, input, cwd = this.workspaceRoot || os.homedir()) {
+    if (this.runJson) return this.runJson(args, input, cwd);
+    return new Promise((resolve, reject) => {
+      const child = spawn(this.executable, args, { cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.setEncoding('utf8');
+      child.stderr.setEncoding('utf8');
+      child.stdout.on('data', chunk => { stdout += chunk; });
+      child.stderr.on('data', chunk => { stderr += chunk; });
+      child.on('error', reject);
+      child.on('close', code => {
+        if (code !== 0) return reject(new Error(stderr.trim() || `kioku-core exited with code ${code}`));
+        try {
+          const text = stdout.trim();
+          resolve(text ? JSON.parse(text) : null);
+        } catch (error) {
+          reject(error);
+        }
+      });
+      child.stdin.end(JSON.stringify(input));
+    });
+  }
+
+  async analyzeTerminalEvent(input) {
+    return this.input(['terminal-event'], input);
+  }
+
+  async prepareTerminalLesson(failure, success) {
+    return this.input(['prepare-terminal-lesson'], { failure, success });
+  }
+
+  async seedGitHistory() {
+    if (!this.workspaceRoot || !this.projectDir) return { seeded: 0, skipped: 0 };
+    return this.run(['seed-git', '--workspace-dir', this.workspaceRoot, '--target-dir', this.projectDir]);
   }
 
   async list() {

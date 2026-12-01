@@ -1,6 +1,5 @@
 const vscode = require('vscode');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const { KiokuCoreClient } = require('./core-client.cjs');
@@ -22,10 +21,9 @@ function activate(context) {
   registerContextRecall(vscode, context, client);
   void seedLessonsFromGit(client, workspaceRoot).catch(() => undefined);
   context.subscriptions.push(
-    vscode.commands.registerCommand('kioku.importLegacyDatabase', () => importLegacyDatabase(client)),
     vscode.commands.registerCommand('kioku.copyMcpConfiguration', async () => {
       await vscode.env.clipboard.writeText(mcpProvider.configuration());
-      vscode.window.showInformationMessage('kioku MCP configuration copied.');
+      vscode.window.showInformationMessage('Kioku MCP configuration copied.');
     }),
   );
 }
@@ -81,20 +79,6 @@ class MemoryView {
 async function openLessonFile(filePath) {
   const document = await vscode.workspace.openTextDocument(vscode.Uri.file(filePath));
   await vscode.window.showTextDocument(document, { preview: true });
-}
-
-async function importLegacyDatabase(client) {
-  const fallback = path.join(os.homedir(), '.claude-mem', 'claude-mem.db');
-  const selected = await vscode.window.showOpenDialog({
-    canSelectMany: false,
-    defaultUri: vscode.Uri.file(fallback),
-    filters: { 'kioku legacy database': ['db'] },
-  });
-  if (!selected?.[0]) return;
-  const result = await client.run([
-    'import-legacy', '--database', selected[0].fsPath, '--target-dir', client.userDir,
-  ]);
-  vscode.window.showInformationMessage(`kioku imported ${result.imported} legacy observations into Markdown.`);
 }
 
 module.exports = { activate, MemoryView };

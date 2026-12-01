@@ -68,18 +68,40 @@ pub fn render_lesson(input: &NewLesson<'_>, id: &str, created_at: &str) -> Resul
         status: "active".to_owned(),
         outcome: normalize_outcome(input.outcome).to_owned(),
         concepts: concepts.into_iter().collect(),
-        triggers: input.triggers.iter().map(|value| value.trim().to_owned()).filter(|value| !value.is_empty()).collect(),
-        files: input.files.iter().map(|value| value.replace('\\', "/")).filter(|value| !value.is_empty()).collect(),
+        triggers: input
+            .triggers
+            .iter()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+            .collect(),
+        files: input
+            .files
+            .iter()
+            .map(|value| value.replace('\\', "/"))
+            .filter(|value| !value.is_empty())
+            .collect(),
         created_at: created_at.to_owned(),
         updated_at: created_at.to_owned(),
         superseded_by: None,
         invalidation_reason: None,
         source: None,
     };
-    render_existing(&meta, input.title, input.cause, input.lesson, input.evidence)
+    render_existing(
+        &meta,
+        input.title,
+        input.cause,
+        input.lesson,
+        input.evidence,
+    )
 }
 
-pub fn render_existing(meta: &LessonMeta, title: &str, cause: &str, lesson: &str, evidence: &str) -> Result<String> {
+pub fn render_existing(
+    meta: &LessonMeta,
+    title: &str,
+    cause: &str,
+    lesson: &str,
+    evidence: &str,
+) -> Result<String> {
     let title = title.trim();
     let cause = cause.trim();
     let lesson = lesson.trim();
@@ -95,18 +117,23 @@ pub fn render_existing(meta: &LessonMeta, title: &str, cause: &str, lesson: &str
     };
     Ok(format!(
         "---\n{}---\n\n# {}\n\n## Cause (原因)\n{}\n\n## Lesson (教訓)\n{}{}\n",
-        yaml, title.replace('\n', " "), cause, lesson, evidence_section
+        yaml,
+        title.replace('\n', " "),
+        cause,
+        lesson,
+        evidence_section
     ))
 }
 
 pub fn parse_lesson(rel_path: &str, content: &str) -> Result<ParsedLesson> {
     let normalized = content.replace("\r\n", "\n");
-    let rest = normalized.trim_start().strip_prefix("---\n").with_context(|| {
-        format!("missing YAML frontmatter in {rel_path}")
-    })?;
-    let (yaml, body) = rest.split_once("\n---\n").with_context(|| {
-        format!("unclosed YAML frontmatter in {rel_path}")
-    })?;
+    let rest = normalized
+        .trim_start()
+        .strip_prefix("---\n")
+        .with_context(|| format!("missing YAML frontmatter in {rel_path}"))?;
+    let (yaml, body) = rest
+        .split_once("\n---\n")
+        .with_context(|| format!("unclosed YAML frontmatter in {rel_path}"))?;
     let meta: LessonMeta = serde_yaml::from_str(yaml)
         .with_context(|| format!("invalid YAML frontmatter in {rel_path}"))?;
     if meta.id.trim().is_empty() {
@@ -129,7 +156,13 @@ pub fn parse_lesson(rel_path: &str, content: &str) -> Result<ParsedLesson> {
 
 fn extract_sections(body: &str) -> (String, String, String, String) {
     #[derive(Clone, Copy, PartialEq)]
-    enum Section { None, Cause, Lesson, Evidence, Other }
+    enum Section {
+        None,
+        Cause,
+        Lesson,
+        Evidence,
+        Other,
+    }
 
     let mut title = String::new();
     let mut cause = String::new();
@@ -168,7 +201,12 @@ fn extract_sections(body: &str) -> (String, String, String, String) {
             target.push_str(line);
         }
     }
-    (title, cause.trim().to_owned(), lesson.trim().to_owned(), evidence.trim().to_owned())
+    (
+        title,
+        cause.trim().to_owned(),
+        lesson.trim().to_owned(),
+        evidence.trim().to_owned(),
+    )
 }
 
 pub fn normalize_outcome(value: &str) -> &str {
@@ -216,7 +254,8 @@ mod tests {
             files: &["src\\Db\\Context.cs".to_owned()],
             scope: "project",
         };
-        let rendered = render_lesson(&input, "01ABCDEF1234567890ABCDEFG", "2026-11-29T12:00:00Z").unwrap();
+        let rendered =
+            render_lesson(&input, "01ABCDEF1234567890ABCDEFG", "2026-11-29T12:00:00Z").unwrap();
         let parsed = parse_lesson("sample.md", &rendered).unwrap();
         assert_eq!(parsed.title, input.title);
         assert_eq!(parsed.cause, input.cause);
@@ -228,7 +267,11 @@ mod tests {
 
     #[test]
     fn rejects_incomplete_lessons() {
-        let error = parse_lesson("bad.md", "---\nid: x\ncreated_at: now\nupdated_at: now\n---\n\n# x\n").unwrap_err();
+        let error = parse_lesson(
+            "bad.md",
+            "---\nid: x\ncreated_at: now\nupdated_at: now\n---\n\n# x\n",
+        )
+        .unwrap_err();
         assert!(error.to_string().contains("lesson"));
     }
 }

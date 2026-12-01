@@ -75,5 +75,10 @@ fn mcp_process_invalidates_markdown_lesson() {
     .expect("parse invalidation response");
     assert_eq!(body["success"], true);
     assert_eq!(body["archived"], true);
-    assert_eq!(std::fs::read_dir(project_dir.join("archive")).expect("archive").count(), 1);
+    assert_eq!(
+        std::fs::read_dir(project_dir.join("archive"))
+            .expect("archive")
+            .count(),
+        1
+    );
 }
