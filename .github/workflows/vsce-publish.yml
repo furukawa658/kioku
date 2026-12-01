@@ -87,5 +87,14 @@ jobs:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
           for f in vsix/*.vsix; do
-            npx @vscode/vsce publish --packagePath "$f"
+            if output=$(npx @vscode/vsce publish --packagePath "$f" 2>&1); then
+              printf '%s\n' "$output"
+            else
+              printf '%s\n' "$output"
+              if [[ "$output" == *"already exists"* ]]; then
+                echo "Skipping already-published target: $f"
+                continue
+              fi
+              exit 1
+            fi
           done
