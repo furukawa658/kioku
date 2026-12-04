@@ -413,7 +413,7 @@ dependencies = [
 
 [[package]]
 name = "kioku-core"
-version = "1.0.0"
+version = "1.0.6"
 dependencies = [
  "anyhow",
  "blake3",

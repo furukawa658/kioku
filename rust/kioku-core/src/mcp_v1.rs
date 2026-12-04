@@ -324,6 +324,7 @@ mod tests {
         };
         let response = handle_request(&paths, json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}})).unwrap().unwrap();
         assert_eq!(response["result"]["serverInfo"]["name"], "kioku-core");
+        assert_eq!(response["result"]["serverInfo"]["version"], "1.0.6");
     }
 
     #[test]
