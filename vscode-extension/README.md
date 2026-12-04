@@ -1,4 +1,4 @@
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.kioku-search)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) [![Install in VS Code](https://img.shields.io/badge/Install-VS%20Code-007ACC?logo=visualstudiocode&logoColor=white)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://github.com/furukawa658/kioku/blob/main/LICENSE)
+[![VS Code Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.kioku-search.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) [![Install in VS Code](https://img.shields.io/badge/Install-VS%20Code-007ACC?logo=visualstudiocode&logoColor=white)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://github.com/furukawa658/kioku/blob/main/LICENSE)
 
 ![Kioku automatically captures a successful fix and recalls it on the next failure](https://raw.githubusercontent.com/furukawa658/kioku/main/vscode-extension/media/kioku-demo.gif)
 
