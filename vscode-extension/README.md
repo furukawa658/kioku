@@ -1,4 +1,8 @@
-<p align="center"><img src="media/brain.png" alt="Kioku icon" width="128"></p>
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.kioku-search)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) [![Install in VS Code](https://img.shields.io/badge/Install-VS%20Code-007ACC?logo=visualstudiocode&logoColor=white)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://github.com/furukawa658/kioku/blob/main/LICENSE)
+
+![Kioku automatically captures a successful fix and recalls it on the next failure](https://raw.githubusercontent.com/furukawa658/kioku/main/vscode-extension/media/kioku-demo.gif)
+
+*Kioku captures a successful recovery and recalls the lesson when the same error appears again.*
 
 # Kioku - Automatic Error Memory for VS Code and AI Agents
 
@@ -10,20 +14,16 @@ Kioku watches VS Code terminal failures, captures a successful recovery, and rec
 
 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) | [Repository](https://github.com/furukawa658/kioku) | [Issues](https://github.com/furukawa658/kioku/issues)
 
-![Kioku automatically captures a successful fix and recalls it on the next failure](media/kioku-demo.gif)
-
 ## Quick start
 
-Run the following command from VS Code Quick Open (`Ctrl+P` or `Cmd+P`):
+1. Install Kioku from VS Code Quick Open (`Ctrl+P` or `Cmd+P`):
 
-```text
-ext install ShunsukeF.kioku-search
-```
+   ```text
+   ext install ShunsukeF.kioku-search
+   ```
 
-1. Open a trusted workspace and run a build or test command.
-2. Fix the failure, then rerun the same command successfully within 30 minutes.
-3. Review the Markdown lesson saved under `.kioku/lessons/`.
-4. Use Quick Fix, terminal hints, or the Kioku MCP server when the error appears again.
+2. Open a trusted workspace, run a build or test command, fix the failure, and rerun the same command successfully within 30 minutes.
+3. Review the Markdown lesson saved under `.kioku/lessons/`, then use Quick Fix, terminal hints, or the Kioku MCP server when the error appears again.
 
 ## Main features
 
