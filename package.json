@@ -1,6 +1,6 @@
 {
   "name": "kioku",
-  "version": "1.0.6",
+  "version": "1.1.0",
   "private": true,
   "description": "Kioku is a Rust-native automatic error memory for AI coding agents and VS Code.",
   "license": "Apache-2.0",
