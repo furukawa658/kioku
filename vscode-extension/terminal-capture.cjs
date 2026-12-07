@@ -1,5 +1,6 @@
 const path = require('node:path');
 const { KiokuCoreClient } = require('./core-client.cjs');
+const { notificationMessages, resolveNotificationLanguage } = require('./localization.cjs');
 
 const OUTPUT_LIMIT = 8192;
 const RESOLUTION_WINDOW_MS = 30 * 60 * 1000;
@@ -35,7 +36,7 @@ class TerminalLessonCapture {
   }
 
   language() {
-    return this.vscode.workspace.getConfiguration('kioku').get('language', 'en');
+    return resolveNotificationLanguage(this.vscode);
   }
 
   summarizationEnabled() {
@@ -99,14 +100,16 @@ class TerminalLessonCapture {
     });
     if (!saved?.meta?.id) return;
     const savedPath = path.join(this.coreClient.projectDir || failure.cwd, 'lessons', saved.rel_path);
-    const message = this.language() === 'ja'
-      ? `Kioku: 「${lesson.title}」を自動記憶しました。`
-      : `Kioku saved the terminal recovery lesson: ${lesson.title}`;
-    const action = await this.vscode.window.showInformationMessage(message, 'Open', 'Undo');
-    if (action === 'Open') {
+    const messages = notificationMessages(this.language());
+    const action = await this.vscode.window.showInformationMessage(
+      messages.savedLesson(lesson.title),
+      messages.open,
+      messages.undo,
+    );
+    if (action === messages.open) {
       const document = await this.vscode.workspace.openTextDocument(this.vscode.Uri.file(savedPath));
       await this.vscode.window.showTextDocument(document, { preview: true });
-    } else if (action === 'Undo') {
+    } else if (action === messages.undo) {
       await this.coreClient.invalidate(saved.meta.id, 'Automatic terminal capture undone by the user.', this.coreClient.projectDir);
     }
   }
@@ -117,12 +120,13 @@ class TerminalLessonCapture {
     const lesson = matches.find(item => Date.now() - (this.notifiedLessons.get(item.meta.id) || 0) > ADVISORY_COOLDOWN_MS);
     if (!lesson) return;
     this.notifiedLessons.set(lesson.meta.id, Date.now());
+    const messages = notificationMessages(this.language());
     const action = await this.vscode.window.showWarningMessage?.(
-      `Kioku has a prior lesson for this failure: ${lesson.title}`,
-      'Ask Copilot',
-      'Open lesson',
+      messages.priorLesson(lesson.title),
+      messages.askCopilot,
+      messages.openLesson,
     );
-    if (action === 'Ask Copilot') {
+    if (action === messages.askCopilot) {
       await this.vscode.commands?.executeCommand('workbench.action.chat.open', {
         query: [
           `Resolve this terminal failure using the Kioku lesson "${lesson.title}".`,
@@ -132,7 +136,7 @@ class TerminalLessonCapture {
           `Lesson: ${lesson.lesson}`,
         ].join('\n'),
       });
-    } else if (action === 'Open lesson') {
+    } else if (action === messages.openLesson) {
       const filePath = path.join(lesson.directory, 'lessons', lesson.rel_path);
       const document = await this.vscode.workspace.openTextDocument?.(this.vscode.Uri.file(filePath));
       if (document) await this.vscode.window.showTextDocument(document, { preview: true });

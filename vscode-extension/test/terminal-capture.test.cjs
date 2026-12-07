@@ -1,15 +1,17 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { TerminalLessonCapture } = require('../terminal-capture.cjs');
+const { notificationMessages } = require('../localization.cjs');
 
 function normalize(value) {
   return String(value).trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-function fixture({ enabled = true, undo = false, matches = [], summarization = 'off', modelResponse } = {}) {
+function fixture({ enabled = true, undo = false, matches = [], summarization = 'off', modelResponse, language = 'en', interfaceLanguage = 'en' } = {}) {
   const events = {};
   const saves = [];
   const invalidations = [];
+  const informations = [];
   const warnings = [];
   const analyzed = [];
   const client = {
@@ -50,16 +52,23 @@ function fixture({ enabled = true, undo = false, matches = [], summarization = '
       getConfiguration: () => ({ get: (key, fallback) => key === 'terminalAutoCapture'
         ? enabled
         : key === 'language'
-          ? 'en'
+          ? language
           : key === 'terminalCaptureSummarization'
             ? summarization
             : fallback }),
     },
+    env: { language: interfaceLanguage },
     window: {
       onDidStartTerminalShellExecution: listener => { events.start = listener; return { dispose() {} }; },
       onDidEndTerminalShellExecution: listener => { events.end = listener; return { dispose() {} }; },
-      async showInformationMessage() { return undo ? 'Undo' : undefined; },
-      async showWarningMessage(message) { warnings.push(message); return undefined; },
+      async showInformationMessage(message, ...actions) {
+        informations.push({ message, actions });
+        return undo ? actions[1] : undefined;
+      },
+      async showWarningMessage(message, ...actions) {
+        warnings.push({ message, actions });
+        return undefined;
+      },
     },
     commands: { async executeCommand() {} },
     Uri: { file(value) { return { fsPath: value }; } },
@@ -71,7 +80,7 @@ function fixture({ enabled = true, undo = false, matches = [], summarization = '
     },
   };
   const capture = new TerminalLessonCapture(vscode, 'C:/extension', { coreClient: client });
-  return { capture, events, saves, invalidations, warnings, analyzed };
+  return { capture, events, saves, invalidations, informations, warnings, analyzed };
 }
 
 function execution(commandLine, output, confidence = 2) {
@@ -81,6 +90,44 @@ function execution(commandLine, output, confidence = 2) {
     read: async function* () { yield output; },
   };
 }
+
+test('automatic notification language follows the VS Code UI language', () => {
+  const cases = [
+    ['ja', 'ja'],
+    ['ja-jp', 'ja'],
+    ['zh-cn', 'zh'],
+    ['zh-tw', 'zh'],
+    ['es', 'es'],
+    ['es-mx', 'es'],
+    ['fr', 'en'],
+  ];
+  for (const [interfaceLanguage, expected] of cases) {
+    const { capture } = fixture({ language: 'auto', interfaceLanguage });
+    assert.equal(capture.language(), expected, interfaceLanguage);
+    capture.dispose();
+  }
+});
+
+test('notification text and actions are available in every supported language', () => {
+  assert.equal(notificationMessages('en').open, 'Open');
+  assert.match(notificationMessages('ja').configurationCopied, /コピーしました/);
+  assert.equal(notificationMessages('zh').undo, '撤销');
+  assert.match(notificationMessages('es').priorLesson('ejemplo'), /ejemplo/);
+});
+
+test('terminal popups and actions use the selected UI language', async () => {
+  const lesson = { meta: { id: '01LESSON' }, title: 'Known fix', cause: 'cause', lesson: 'lesson', directory: 'C:/workspace/demo/.kioku', rel_path: 'known.md' };
+  const warned = fixture({ language: 'auto', interfaceLanguage: 'zh-cn', matches: [lesson] });
+  await warned.capture.onEnd({ execution: execution('npm run build', 'Error: failed'), exitCode: 1 });
+  assert.match(warned.warnings[0].message, /既有经验/);
+  assert.equal(warned.warnings[0].actions[1], '打开经验');
+
+  const saved = fixture({ language: 'auto', interfaceLanguage: 'es-mx' });
+  await saved.capture.onEnd({ execution: execution('cargo check', 'Error: unresolved import'), exitCode: 1 });
+  await saved.capture.onEnd({ execution: execution('cargo check', 'Finished'), exitCode: 0 });
+  assert.match(saved.informations[0].message, /recuperación del terminal/);
+  assert.deepEqual(saved.informations[0].actions, ['Abrir', 'Deshacer']);
+});
 
 test('a failed command followed by the same command succeeding is saved once', async () => {
   const { capture, events, saves } = fixture();
@@ -143,7 +190,7 @@ test('the same terminal warning is cooled down and Undo invalidates the lesson',
   }
   assert.equal(warned.warnings.length, 1);
 
-  const undone = fixture({ undo: true });
+  const undone = fixture({ undo: true, language: 'auto', interfaceLanguage: 'ja' });
   await undone.capture.onEnd({ execution: execution('cargo check', 'Error: unresolved import'), exitCode: 1 });
   await undone.capture.onEnd({ execution: execution('cargo check', 'Finished'), exitCode: 0 });
   assert.deepEqual(undone.invalidations, [{
