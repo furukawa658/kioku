@@ -4,11 +4,11 @@
 
 *Kioku captures a successful recovery and recalls the lesson when the same error appears again.*
 
-# Kioku - Automatic Error Memory for VS Code and AI Agents
+# Kioku: Long-Term Memory for AI in the Loop
 
-**Stop fixing the same build error twice.**
+**Give every AI agent the lessons your project has already learned.**
 
-Kioku watches VS Code terminal failures, captures a successful recovery, and recalls the saved lesson when a related error appears again. Lessons are local Markdown files that developers can review, edit, and commit.
+Kioku turns successful terminal recovery into durable Markdown lessons, then makes those lessons available to VS Code and AI agents through Quick Fix and MCP. This is AI in the loop: agents reuse verified project memory instead of rediscovering the same fix.
 
 **Native Rust core** | **No database service** | **Local capture and search by default** | **Built-in MCP**
 

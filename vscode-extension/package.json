@@ -1,7 +1,7 @@
 {
   "name": "kioku-search",
-  "displayName": "Kioku: Automatic Error Memory for VS Code",
-  "description": "Remember terminal error fixes as Markdown and recall them in Quick Fix and Copilot MCP. Capture and search are local by default; Copilot summarization is opt-in.",
+  "displayName": "Kioku: Long-Term Memory for AI in the Loop",
+  "description": "Turn terminal fixes into durable Markdown lessons that VS Code and AI agents can recall through Quick Fix and MCP.",
   "version": "1.1.2",
   "icon": "media/brain.png",
   "publisher": "ShunsukeF",
