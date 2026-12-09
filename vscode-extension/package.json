@@ -2,7 +2,7 @@
   "name": "kioku-search",
   "displayName": "Kioku: Automatic Error Memory for VS Code",
   "description": "Remember terminal error fixes as Markdown and recall them in Quick Fix and Copilot MCP. Capture and search are local by default; Copilot summarization is opt-in.",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "icon": "media/brain.png",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
@@ -56,7 +56,7 @@
   "scripts": {
     "build": "node build-v1.mjs",
     "test": "node --test test/core-client.test.cjs test/mcp-provider-v1.test.mjs test/terminal-capture.test.cjs test/context-recall.test.cjs test/initial-learning.test.cjs",
-    "check": "node --check extension-v1.cjs && node --check core-client.cjs && node --check mcp-provider.cjs && node --check terminal-capture.cjs && node --check localization.cjs && node --check context-recall.cjs && node --check initial-learning.cjs && node --check media/sidebar-v1.js"
+    "check": "node --check extension-v1.cjs && node --check core-client.cjs && node --check mcp-provider.cjs && node --check terminal-capture.cjs && node --check timed-notification.cjs && node --check localization.cjs && node --check context-recall.cjs && node --check initial-learning.cjs && node --check media/sidebar-v1.js"
   },
   "contributes": {
     "commands": [
@@ -119,6 +119,14 @@
           "default": "auto",
           "scope": "application",
           "description": "Language used by Kioku notifications. Auto follows the VS Code display language and falls back to English."
+        },
+        "kioku.notificationTimeout": {
+          "type": "number",
+          "default": 5000,
+          "minimum": 0,
+          "maximum": 30000,
+          "scope": "application",
+          "description": "Milliseconds before Kioku notifications are hidden. Set to 0 to keep notifications open until dismissed."
         },
         "kioku.terminalAutoCapture": {
           "type": "boolean",

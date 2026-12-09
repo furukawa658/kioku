@@ -1,6 +1,7 @@
 const path = require('node:path');
 const { KiokuCoreClient } = require('./core-client.cjs');
 const { notificationMessages, resolveNotificationLanguage } = require('./localization.cjs');
+const { showTimedMessage } = require('./timed-notification.cjs');
 
 const OUTPUT_LIMIT = 8192;
 const RESOLUTION_WINDOW_MS = 30 * 60 * 1000;
@@ -101,7 +102,9 @@ class TerminalLessonCapture {
     if (!saved?.meta?.id) return;
     const savedPath = path.join(this.coreClient.projectDir || failure.cwd, 'lessons', saved.rel_path);
     const messages = notificationMessages(this.language());
-    const action = await this.vscode.window.showInformationMessage(
+    const action = await showTimedMessage(
+      this.vscode,
+      'showInformationMessage',
       messages.savedLesson(lesson.title),
       messages.open,
       messages.undo,
@@ -121,7 +124,9 @@ class TerminalLessonCapture {
     if (!lesson) return;
     this.notifiedLessons.set(lesson.meta.id, Date.now());
     const messages = notificationMessages(this.language());
-    const action = await this.vscode.window.showWarningMessage?.(
+    const action = await showTimedMessage(
+      this.vscode,
+      'showWarningMessage',
       messages.priorLesson(lesson.title),
       messages.askCopilot,
       messages.openLesson,

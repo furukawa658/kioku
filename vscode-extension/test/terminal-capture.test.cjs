@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { TerminalLessonCapture } = require('../terminal-capture.cjs');
 const { notificationMessages } = require('../localization.cjs');
+const { showTimedMessage } = require('../timed-notification.cjs');
 
 function normalize(value) {
   return String(value).trim().replace(/\s+/g, ' ').toLowerCase();
@@ -90,6 +91,22 @@ function execution(commandLine, output, confidence = 2) {
     read: async function* () { yield output; },
   };
 }
+
+test('Kioku notifications hide after the configured timeout', async () => {
+  const hidden = [];
+  let resolveMessage;
+  const vscode = {
+    workspace: { getConfiguration: () => ({ get: (_key, fallback) => 10 }) },
+    window: { showInformationMessage: () => new Promise(resolve => { resolveMessage = resolve; }) },
+    commands: { async executeCommand(command) { hidden.push(command); } },
+  };
+
+  const notification = showTimedMessage(vscode, 'showInformationMessage', 'Test');
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.deepEqual(hidden, ['notifications.hideToasts']);
+  resolveMessage();
+  await notification;
+});
 
 test('automatic notification language follows the VS Code UI language', () => {
   const cases = [
