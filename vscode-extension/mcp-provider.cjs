@@ -1,5 +1,6 @@
 const path = require('node:path');
 const { resolveCoreExecutable } = require('./core-client.cjs');
+const { version } = require('./package.json');
 
 function createMcpProvider(vscode, extensionPath) {
   const executable = resolveCoreExecutable(extensionPath);
@@ -18,7 +19,7 @@ function createMcpProvider(vscode, extensionPath) {
   return {
     provideMcpServerDefinitions() {
       const selected = definition();
-      return [new vscode.McpStdioServerDefinition('Kioku (local)', selected.command, selected.args, {}, '1.1.0')];
+      return [new vscode.McpStdioServerDefinition('Kioku (local)', selected.command, selected.args, {}, version)];
     },
     async resolveMcpServerDefinition(server, token) {
       if (token.isCancellationRequested) return undefined;
@@ -26,7 +27,7 @@ function createMcpProvider(vscode, extensionPath) {
       server.command = selected.command;
       server.args = selected.args;
       server.env = {};
-      server.version = '1.1.0';
+      server.version = version;
       server.cwd = vscode.Uri.file(selected.cwd);
       return server;
     },
