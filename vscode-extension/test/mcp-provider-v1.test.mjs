@@ -19,10 +19,10 @@ test('MCP registration launches only the bundled Rust stdio core', async () => {
     assert.equal(server.command, 'C:/tools/kioku-core.exe');
     assert.deepEqual(server.args, ['mcp', '--project-dir', path.join(workspaceRoot, '.kioku')]);
     assert.deepEqual(server.env, {});
-    assert.equal(server.version, '1.1.2');
+    assert.equal(server.version, '1.1.3');
     assert.equal(await provider.resolveMcpServerDefinition(server, { isCancellationRequested: true }), undefined);
     assert.equal(await provider.resolveMcpServerDefinition(server, { isCancellationRequested: false }), server);
-    assert.equal(server.version, '1.1.2');
+    assert.equal(server.version, '1.1.3');
     assert.equal(server.cwd, workspaceRoot);
     const copied = JSON.parse(provider.configuration());
     assert.equal(copied.mcpServers.kioku.command, 'C:/tools/kioku-core.exe');
