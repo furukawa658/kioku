@@ -45,6 +45,7 @@ Kioku watches VS Code terminal failures, captures a successful recovery, and rec
 | Setting | Type | Default | Scope | Behavior |
 | --- | --- | --- | --- | --- |
 | `kioku.language` | `"auto" \| "en" \| "ja" \| "zh" \| "es"` | `"auto"` | Application | Selects the notification language. `auto` follows the VS Code display language; Japanese, Chinese, and Spanish are supported, with English for all other languages. |
+| `kioku.notificationTimeout` | `number` | `5000` | Application | Hides Kioku notifications after this many milliseconds. Set to `0` to keep notifications open until dismissed. |
 | `kioku.terminalAutoCapture` | `boolean` | `true` | Application | Enables automatic capture of failed commands that later succeed. |
 | `kioku.terminalCaptureSummarization` | `"off" \| "copilot"` | `"off"` | Application | `off` uses deterministic local extraction. `copilot` optionally asks an available Copilot language model to summarize sanitized terminal evidence. |
 

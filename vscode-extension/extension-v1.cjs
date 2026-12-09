@@ -8,6 +8,7 @@ const { createTerminalLessonCapture } = require('./terminal-capture.cjs');
 const { registerContextRecall } = require('./context-recall.cjs');
 const { seedLessonsFromGit } = require('./initial-learning.cjs');
 const { notificationMessages, resolveNotificationLanguage } = require('./localization.cjs');
+const { showTimedMessage } = require('./timed-notification.cjs');
 
 function activate(context) {
   const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -25,7 +26,7 @@ function activate(context) {
     vscode.commands.registerCommand('kioku.copyMcpConfiguration', async () => {
       await vscode.env.clipboard.writeText(mcpProvider.configuration());
       const messages = notificationMessages(resolveNotificationLanguage(vscode));
-      vscode.window.showInformationMessage(messages.configurationCopied);
+      void showTimedMessage(vscode, 'showInformationMessage', messages.configurationCopied);
     }),
   );
 }
