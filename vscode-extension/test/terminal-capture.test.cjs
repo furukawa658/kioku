@@ -92,7 +92,7 @@ function execution(commandLine, output, confidence = 2) {
   };
 }
 
-test('Kioku notifications hide after the configured timeout', async () => {
+test('Fixstash notifications hide after the configured timeout', async () => {
   const hidden = [];
   let resolveMessage;
   const vscode = {
@@ -127,6 +127,7 @@ test('automatic notification language follows the VS Code UI language', () => {
 
 test('notification text and actions are available in every supported language', () => {
   assert.equal(notificationMessages('en').open, 'Open');
+  assert.match(notificationMessages('en').configurationCopied, /^Fixstash/);
   assert.match(notificationMessages('ja').configurationCopied, /コピーしました/);
   assert.equal(notificationMessages('zh').undo, '撤销');
   assert.match(notificationMessages('es').priorLesson('ejemplo'), /ejemplo/);

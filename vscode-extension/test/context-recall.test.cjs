@@ -19,6 +19,8 @@ test('diagnostic quick fixes use matching Markdown lessons', async () => {
     diagnostics: [{ severity: 0, source: 'npm', message: 'Cannot find package', range: { start: { line: 0 } } }],
   });
   assert.equal(actions.length, 2);
+  assert.match(actions[0].title, /^Fixstash:/);
+  assert.match(actions[1].title, /^Fixstash:/);
   assert.equal(actions[0].command.command, 'kioku.openLessonFile');
   assert.equal(actions[1].command.command, 'kioku.applyLessonInChat');
   assert.match(lessonFilePath(lesson), /lesson\.md$/);

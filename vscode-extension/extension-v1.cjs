@@ -21,12 +21,24 @@ function activate(context) {
   context.subscriptions.push(vscode.lm.registerMcpServerDefinitionProvider('kioku.local', mcpProvider));
   context.subscriptions.push(createTerminalLessonCapture(vscode, context.extensionUri.fsPath, { coreClient: client }));
   registerContextRecall(vscode, context, client);
-  void seedLessonsFromGit(client, workspaceRoot).catch(() => undefined);
   context.subscriptions.push(
     vscode.commands.registerCommand('kioku.copyMcpConfiguration', async () => {
       await vscode.env.clipboard.writeText(mcpProvider.configuration());
       const messages = notificationMessages(resolveNotificationLanguage(vscode));
       void showTimedMessage(vscode, 'showInformationMessage', messages.configurationCopied);
+    }),
+    vscode.commands.registerCommand('kioku.seedLessonsFromGit', async () => {
+      const result = await seedLessonsFromGit(client, workspaceRoot);
+      const messages = notificationMessages(resolveNotificationLanguage(vscode));
+      if (result.seeded === 0 && result.skipped === 0) {
+        void showTimedMessage(vscode, 'showWarningMessage', messages.seedUnavailable);
+        return;
+      }
+      void showTimedMessage(
+        vscode,
+        'showInformationMessage',
+        messages.seedCompleted(result.seeded, result.skipped),
+      );
     }),
   );
 }

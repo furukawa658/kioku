@@ -134,7 +134,7 @@ class TerminalLessonCapture {
     if (action === messages.askCopilot) {
       await this.vscode.commands?.executeCommand('workbench.action.chat.open', {
         query: [
-          `Resolve this terminal failure using the Kioku lesson "${lesson.title}".`,
+          `Resolve this terminal failure using the Fixstash lesson "${lesson.title}".`,
           `Failed command: ${commandLine}`,
           `Error: ${errorSnippet}`,
           `Root cause: ${lesson.cause}`,

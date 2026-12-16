@@ -1,101 +1,103 @@
-<p align="center"><img src="vscode-extension/media/brain.png" alt="Kioku icon" width="128"></p>
+<p align="center"><img src="vscode-extension/media/brain.png" alt="Fixstash icon" width="128"></p>
 
-# Kioku: Long-Term Memory for AI in the Loop
+# Fixstash: Error-Fix Memory for AI Agents
 
-**Give every AI agent the lessons your project has already learned.**
+**For AI agents and developers who do not want to solve the same terminal failure twice.**
 
-Kioku turns successful terminal recovery into durable Markdown lessons, then makes those lessons available to VS Code and AI agents through Quick Fix and MCP. This is AI in the loop: agents reuse verified project memory instead of rediscovering the same fix.
+Fixstash turns successful terminal recovery into Markdown lessons. VS Code users can inspect each lesson, while Quick Fix and the bundled MCP server make the same evidence available to AI agents.
 
-**Native Rust core** | **No database service** | **Local capture and search by default** | **Built-in MCP**
+The Marketplace extension ID remains `ShunsukeF.kioku-search` so existing installations receive updates in place. Commands, settings, MCP registration, and the `.kioku/` storage directory keep their existing identifiers.
+
+**Native Rust core** | **Local Markdown storage** | **Quick Fix recall** | **Bundled MCP server**
 
 [Install from VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) | [Repository](https://github.com/furukawa658/kioku) | [Issues](https://github.com/furukawa658/kioku/issues)
 
-![Kioku automatically captures a successful fix and recalls it on the next failure](vscode-extension/media/kioku-demo.gif)
+![Fixstash captures a successful fix and recalls it on the next failure](vscode-extension/media/kioku-demo.gif)
 
 ## Quick start
-
-Run the following command from VS Code Quick Open (`Ctrl+P` or `Cmd+P`):
 
 ```text
 ext install ShunsukeF.kioku-search
 ```
 
-1. Open a trusted workspace and run a build or test command.
-2. Fix the failure, then rerun the same command successfully within 30 minutes.
-3. Review the Markdown lesson saved under `.kioku/lessons/`.
-4. Use Quick Fix, terminal hints, or the Kioku MCP server when the error appears again.
+1. Open a trusted workspace and run a command through VS Code Shell Integration.
+2. Fix the failure, then run the same command successfully within 30 minutes.
+3. Review the generated Markdown in `.kioku/lessons/`.
+4. On a matching failure, use Quick Fix, terminal hints, or the MCP tools to recall the lesson.
+
+Git history is not imported during activation. Use `Fixstash: Seed Lessons from Git History` to import recent fix commits explicitly.
 
 ## Main features
 
-- **Automatic terminal recovery memory**: Kioku records bounded terminal output, the failed and successful commands, changed files, and Git evidence.
-- **Readable project memory**: Markdown lessons under `.kioku/lessons/` can be reviewed and committed to Git.
-- **Agent integration**: Kioku registers local MCP tools for searching, matching, saving, and invalidating lessons, and can prepare Copilot Chat prompts from a recalled lesson.
-- **Local search**: BM25 and CJK bigram matching support English and Japanese lesson text without an external search service.
+- **Terminal recovery memory**: captures the failed command, successful retry, bounded output evidence, and changed file names.
+- **Human-reviewable Markdown**: stores lessons under `.kioku/lessons/` for review, editing, archiving, and Git commit.
+- **Agent recall**: exposes `search_lessons`, `match_context`, `save_lesson`, and `invalidate_lesson` through MCP.
+- **Local ranking**: uses BM25 and CJK bigram matching for English and Japanese lesson text.
 
-## Commands
+## Commands and settings
 
-| Command | Title | Result |
-| --- | --- | --- |
-| `kioku.copyMcpConfiguration` | Kioku: Copy MCP Configuration | Copies the active workspace's local MCP server configuration to the clipboard. |
-| `kioku.openLessonFile` | Kioku: Open Lesson Markdown | Opens a selected lesson file. This command is used by Quick Fix and the sidebar. |
-| `kioku.applyLessonInChat` | Kioku: Apply Lesson in Chat | Opens Copilot Chat with the selected lesson and diagnostic context. This action sends the prepared context through VS Code Chat to the user's configured Copilot model. |
+| Item | Purpose |
+| --- | --- |
+| `kioku.copyMcpConfiguration` | Copy the active local MCP server configuration. |
+| `kioku.openLessonFile` | Open a selected lesson. |
+| `kioku.applyLessonInChat` | Send the selected lesson and diagnostic context to Copilot Chat. |
+| `kioku.seedLessonsFromGit` | Import recent fix commits only when explicitly invoked. |
+| `kioku.language` | Select `auto`, `en`, `ja`, `zh`, or `es` notification language. |
+| `kioku.notificationTimeout` | Set notification timeout; `5000` by default and `0` to keep it open. |
+| `kioku.terminalAutoCapture` | Enable automatic terminal recovery capture; `true` by default. |
+| `kioku.terminalCaptureSummarization` | Use `off` for deterministic local extraction or `copilot` for optional Copilot summarization. |
 
-## Settings
+## Storage and privacy
 
-| Setting | Type | Default | Scope | Behavior |
-| --- | --- | --- | --- | --- |
-| `kioku.language` | `"en" \| "ja"` | `"en"` | Application | Selects the language used for Kioku notifications. |
-| `kioku.terminalAutoCapture` | `boolean` | `true` | Application | Enables automatic capture of failed commands that later succeed. |
-| `kioku.terminalCaptureSummarization` | `"off" \| "copilot"` | `"off"` | Application | `off` uses deterministic local extraction. `copilot` optionally asks an available Copilot language model to summarize sanitized terminal evidence. |
-
-Minimal configuration for fully deterministic local extraction:
-
-```json
-{
-  "kioku.terminalAutoCapture": true,
-  "kioku.terminalCaptureSummarization": "off"
-}
-```
-
-## Storage, privacy, and data flow
-
-- Project lessons: `<workspace>/.kioku/`
-- User lessons: `%USERPROFILE%\.kioku` on Windows or `~/.kioku/` on macOS and Linux
-- Markdown is the source of truth. The local index is derived state.
-- Secret-like commands are analyzed before capture, but users must not store credentials, private customer data, or other secrets in lessons.
-- With the default `kioku.terminalCaptureSummarization: "off"`, lesson extraction, search, indexing, storage, and MCP execution use the local Rust core and VS Code extension.
-- Setting `kioku.terminalCaptureSummarization` to `copilot` sends the failed and successful commands, the error line, changed-file names, and bounded Rust-generated evidence to the user's selected Copilot language model for summarization. If no model is available or its response is invalid, Kioku uses deterministic local extraction.
-- `kioku.applyLessonInChat` and the terminal warning action `Ask Copilot` also place lesson or diagnostic context into Copilot Chat. These actions run only when the user selects them.
+- Project lessons: `<workspace>/.kioku/lessons/`
+- User lessons: `%USERPROFILE%\.kioku\lessons` on Windows or `~/.kioku/lessons` on macOS and Linux
+- Markdown is the source of truth; `.kioku/.cache/` is derived and ignored from Git.
+- With `kioku.terminalCaptureSummarization: "off"`, extraction, search, storage, indexing, and MCP execution remain in the local extension and Rust core.
+- `copilot` summarization sends the failed and successful commands, one safe error line, changed file names, and bounded Rust-generated evidence to the selected model.
+- Secret detection is best effort. Do not place credentials, private customer data, or other secrets in commands or manually written lessons.
 
 ## Example lesson
 
 ```markdown
 ---
-command: cargo test --workspace
-error_signature: "error[E0382]: borrow of moved value: `config`"
-resolved_at: 2026-12-01T12:30:00Z
+id: 01JEXAMPLE123
+scope: project
+status: active
+outcome: failure
+concepts:
+  - lesson
+triggers:
+  - cargo test
+files:
+  - src/main.rs
+created_at: 2026-12-01T12:30:00Z
+updated_at: 2026-12-01T12:30:00Z
+superseded_by: null
+invalidation_reason: null
+source: terminal:example
 ---
 
-# Fix: Borrow of moved value `config`
+# cargo test recovered after failure
 
-## Root Cause
-`config` was moved into the worker closure before the metrics logger read it.
+## Cause (原因)
+A previous `cargo test` run exited with an error and the same command later succeeded.
 
-## Resolution
-- Clone `config.endpoint` before moving `config` into the closure.
-- Git evidence: `src/main.rs`
+## Lesson (教訓)
+When this build fails, inspect the reported error and verify the workspace fix before rerunning the command.
+
+## Evidence (根拠)
+- Failed command: `cargo test`
+- Resolved command: `cargo test`
 ```
 
-## Requirements and support
+## Requirements
 
 - VS Code 1.102 or later
 - VS Code Shell Integration for automatic terminal capture
-- A trusted workspace. Kioku declares that it does not support untrusted workspaces.
-- A packaged native core matching the workspace host: Windows x64, macOS x64 or arm64, or Linux x64 or arm64
+- A trusted workspace
+- A packaged native core for Windows x64, macOS x64 or arm64, or Linux x64 or arm64
 
-The extension is a workspace extension. VS Code can run it in the workspace extension host for local desktop workspaces and supported Remote Development environments, including SSH, Dev Containers, Codespaces, and WSL, when the remote target has a compatible packaged OS and architecture. Kioku does not support VS Code Web because terminal capture and lesson storage depend on a local file system, shell integration, and a native executable.
-
-Automatic capture observes only commands executed through supported VS Code Shell Integration events. Manual lesson operations remain available for non-captured workflows.
+Fixstash is a workspace extension and does not support VS Code Web. Automatic capture only observes supported VS Code Shell Integration events; manual MCP operations remain available for other workflows.
 
 ## Build and verify
 
@@ -109,6 +111,6 @@ npm --prefix vscode-extension test
 
 ## License and attribution
 
-Kioku is distributed under [Apache-2.0](LICENSE). The repository [NOTICE](NOTICE) records the retained attribution to the Apache-2.0 licensed Claude-Mem project and Alex Newman. The notice states that Kioku's runtime, configuration, packaging, and build workflows are a separate Rust-native implementation.
+Fixstash is distributed under [Apache-2.0](LICENSE). [NOTICE](NOTICE) records retained attribution to the Apache-2.0 Claude-Mem project and Alex Newman. The runtime, configuration, packaging, and build workflows are a separate Rust-native implementation.
 
 For questions and bug reports, use [GitHub Issues](https://github.com/furukawa658/kioku/issues).

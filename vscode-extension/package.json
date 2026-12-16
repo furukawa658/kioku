@@ -1,8 +1,8 @@
 {
   "name": "kioku-search",
-  "displayName": "Kioku: Long-Term Memory for AI in the Loop",
-  "description": "Turn terminal fixes into durable Markdown lessons that VS Code and AI agents can recall through Quick Fix and MCP.",
-  "version": "1.1.3",
+  "displayName": "Fixstash: Error-Fix Memory for AI Agents",
+  "description": "Remember successful error fixes as local Markdown lessons and recall them in VS Code Quick Fix and MCP-enabled AI agents.",
+  "version": "1.2.0",
   "icon": "media/brain.png",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
@@ -36,8 +36,9 @@
     "Other"
   ],
   "keywords": [
-    "memory",
-    "long-term memory",
+    "fixstash",
+    "error fix memory",
+    "ai agents",
     "copilot",
     "mcp",
     "model context protocol",
@@ -45,6 +46,7 @@
     "knowledge base",
     "lessons learned",
     "debugging",
+    "terminal errors",
     "quick fix",
     "rust",
     "日本語"
@@ -62,28 +64,32 @@
     "commands": [
       {
         "command": "kioku.copyMcpConfiguration",
-        "title": "Kioku: Copy MCP Configuration"
+        "title": "Fixstash: Copy MCP Configuration"
       },
       {
         "command": "kioku.openLessonFile",
-        "title": "Kioku: Open Lesson Markdown"
+        "title": "Fixstash: Open Lesson Markdown"
       },
       {
         "command": "kioku.applyLessonInChat",
-        "title": "Kioku: Apply Lesson in Chat"
+        "title": "Fixstash: Apply Lesson in Chat"
+      },
+      {
+        "command": "kioku.seedLessonsFromGit",
+        "title": "Fixstash: Seed Lessons from Git History"
       }
     ],
     "mcpServerDefinitionProviders": [
       {
         "id": "kioku.local",
-        "label": "Kioku local memory"
+        "label": "Fixstash local memory"
       }
     ],
     "viewsContainers": {
       "activitybar": [
         {
           "id": "kioku",
-          "title": "Kioku",
+          "title": "Fixstash",
           "icon": "media/brain.svg"
         }
       ]
@@ -98,7 +104,7 @@
       ]
     },
     "configuration": {
-      "title": "Kioku",
+      "title": "Fixstash",
       "properties": {
         "kioku.language": {
           "type": "string",
@@ -118,7 +124,7 @@
           ],
           "default": "auto",
           "scope": "application",
-          "description": "Language used by Kioku notifications. Auto follows the VS Code display language and falls back to English."
+          "description": "Language used by Fixstash notifications. Auto follows the VS Code display language and falls back to English."
         },
         "kioku.notificationTimeout": {
           "type": "number",
@@ -126,7 +132,7 @@
           "minimum": 0,
           "maximum": 30000,
           "scope": "application",
-          "description": "Milliseconds before Kioku notifications are hidden. Set to 0 to keep notifications open until dismissed."
+          "description": "Milliseconds before Fixstash notifications are hidden. Set to 0 to keep notifications open until dismissed."
         },
         "kioku.terminalAutoCapture": {
           "type": "boolean",

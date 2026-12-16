@@ -1,4 +1,4 @@
-name: Kioku CI
+name: Fixstash CI
 
 on:
   pull_request:

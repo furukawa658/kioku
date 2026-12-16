@@ -38,11 +38,21 @@ for (const forbidden of ['runtime/', '/node_modules/', '/test/', '.db', legacyNa
   assert.ok(![...entries.keys()].some(name => name.includes(forbidden)), `Forbidden package entry: ${forbidden}`);
 }
 const pkg = JSON.parse(entries.get('extension/package.json'));
-assert.equal(pkg.version, '1.1.3');
+assert.equal(pkg.version, '1.2.0');
+assert.equal(pkg.name, 'kioku-search');
+assert.equal(pkg.publisher, 'ShunsukeF');
+assert.equal(pkg.displayName, 'Fixstash: Error-Fix Memory for AI Agents');
+assert.match(pkg.description, /error fixes/i);
 assert.equal(pkg.main, './extension-v1.cjs');
 assert.equal(pkg.extensionKind[0], 'workspace');
 assert.equal(pkg.contributes.configuration.properties['kioku.terminalAutoCapture'].default, true);
 assert.equal(pkg.contributes.mcpServerDefinitionProviders[0].id, 'kioku.local');
+assert.equal(pkg.contributes.commands.find(command => command.command === 'kioku.seedLessonsFromGit').title, 'Fixstash: Seed Lessons from Git History');
+const readmeEntry = [...entries.keys()].find(name => name.toLowerCase() === 'extension/readme.md');
+assert.ok(readmeEntry, 'Missing extension/README.md');
+const readme = entries.get(readmeEntry).toString();
+assert.match(readme, /^# Fixstash: Error-Fix Memory for AI Agents$/m);
+assert.match(readme, /ShunsukeF\.kioku-search/);
 assert.ok(archiveBytes <= 50 * 1024 * 1024, `VSIX too large: ${archiveBytes}`);
 const manifest = entries.get('extension.vsixmanifest').toString();
 const target = manifest.match(/TargetPlatform="([a-z0-9-]+)"/)?.[1];

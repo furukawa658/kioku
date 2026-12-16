@@ -60,8 +60,8 @@ fn handle_request(paths: &ServerPaths, request: Value) -> Result<Option<Value>> 
         "initialize" => Ok(json!({
             "protocolVersion": params.get("protocolVersion").and_then(Value::as_str).unwrap_or("2025-06-18"),
             "capabilities": {"tools": {}},
-            "serverInfo": {"name":"kioku-core","version":env!("CARGO_PKG_VERSION")},
-            "instructions":"Search with match_context or search_lessons before risky work. Save reusable root causes with save_lesson. Memories are readable Markdown files under .kioku/lessons and ~/.kioku/lessons."
+            "serverInfo": {"name":"fixstash-core","version":env!("CARGO_PKG_VERSION")},
+            "instructions":"Use Fixstash with match_context or search_lessons before risky work. Save reusable root causes with save_lesson. Memories are readable Markdown files under .kioku/lessons and ~/.kioku/lessons."
         })),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(tools_list()),
@@ -224,10 +224,13 @@ fn save(paths: &ServerPaths, arguments: &Value) -> Result<Value> {
         }
     }
     let target = match scope.as_str() {
-        "project" if paths.project_dir.is_some() => {
-            (paths.project_dir.as_ref().unwrap(), "project")
-        }
-        "project" => anyhow::bail!("No project directory is configured"),
+        "project" => (
+            paths
+                .project_dir
+                .as_ref()
+                .context("No project directory is configured")?,
+            "project",
+        ),
         "user" => (&paths.user_dir, "user"),
         _ => anyhow::bail!("scope must be project or user"),
     };
@@ -323,8 +326,8 @@ mod tests {
             user_dir: temp.path().join("user/.kioku"),
         };
         let response = handle_request(&paths, json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}})).unwrap().unwrap();
-        assert_eq!(response["result"]["serverInfo"]["name"], "kioku-core");
-        assert_eq!(response["result"]["serverInfo"]["version"], "1.1.3");
+        assert_eq!(response["result"]["serverInfo"]["name"], "fixstash-core");
+        assert_eq!(response["result"]["serverInfo"]["version"], "1.2.0");
     }
 
     #[test]
@@ -359,5 +362,29 @@ mod tests {
         assert_eq!(first_body["created"], true);
         assert_eq!(second_body["created"], false);
         assert_eq!(first_body["id"], second_body["id"]);
+    }
+
+    #[test]
+    fn save_lesson_returns_an_error_without_a_project_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = ServerPaths {
+            project_dir: None,
+            user_dir: temp.path().join("user/.kioku"),
+        };
+        let request = json!({
+            "jsonrpc":"2.0","id":1,"method":"tools/call",
+            "params":{"name":"save_lesson","arguments":{
+                "title":"project fix","outcome":"failure","cause":"missing directory",
+                "lesson":"configure a workspace","scope":"project"
+            }}
+        });
+        let response = handle_request(&paths, request).unwrap().unwrap();
+        assert_eq!(response["error"]["code"], -32603);
+        assert!(
+            response["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("No project directory is configured")
+        );
     }
 }

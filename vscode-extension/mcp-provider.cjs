@@ -19,7 +19,7 @@ function createMcpProvider(vscode, extensionPath) {
   return {
     provideMcpServerDefinitions() {
       const selected = definition();
-      return [new vscode.McpStdioServerDefinition('Kioku (local)', selected.command, selected.args, {}, version)];
+      return [new vscode.McpStdioServerDefinition('Fixstash (local)', selected.command, selected.args, {}, version)];
     },
     async resolveMcpServerDefinition(server, token) {
       if (token.isCancellationRequested) return undefined;
