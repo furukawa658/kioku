@@ -1,4 +1,4 @@
-name: Package Kioku VSIX
+name: Package Fixstash VSIX
 
 on:
   workflow_dispatch:

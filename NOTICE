@@ -1,9 +1,9 @@
-Kioku
+Fixstash
 Copyright 2026 furukawa658
 
 This product contains code originally derived from the Apache-2.0 licensed
 Claude-Mem project. Copyright 2026 Alex Newman.
 
-That attribution is retained for license compliance only. The Kioku runtime,
-project configuration, extension packaging, and build workflows are now a
-separate Rust-native implementation under the name Kioku.
+That attribution is retained for license compliance only. The Fixstash runtime,
+project configuration, extension packaging, and build workflows are a separate
+Rust-native implementation under the Fixstash name.
