@@ -2,7 +2,7 @@
   "name": "kioku-search",
   "displayName": "Fixstash: Error-Fix Memory for AI Agents",
   "description": "Remember successful error fixes as local Markdown lessons and recall them in VS Code Quick Fix and MCP-enabled AI agents.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "icon": "media/brain.png",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",

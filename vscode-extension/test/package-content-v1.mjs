@@ -38,7 +38,7 @@ for (const forbidden of ['runtime/', '/node_modules/', '/test/', '.db', legacyNa
   assert.ok(![...entries.keys()].some(name => name.includes(forbidden)), `Forbidden package entry: ${forbidden}`);
 }
 const pkg = JSON.parse(entries.get('extension/package.json'));
-assert.equal(pkg.version, '1.2.0');
+assert.equal(pkg.version, '1.2.1');
 assert.equal(pkg.name, 'kioku-search');
 assert.equal(pkg.publisher, 'ShunsukeF');
 assert.equal(pkg.displayName, 'Fixstash: Error-Fix Memory for AI Agents');

@@ -17,6 +17,15 @@ function shortText(value, limit = 300) {
   return characters.length <= limit ? characters.join('') : `${characters.slice(0, limit - 1).join('')}…`;
 }
 
+function isActionableLesson(lesson) {
+  const cause = shortText(lesson?.cause, 700);
+  const action = shortText(lesson?.lesson, 700);
+  const combined = `${cause} ${action}`.toLowerCase();
+  const files = Array.isArray(lesson?.files) ? lesson.files : [];
+  if (!cause || !action || files.length > 20) return false;
+  return !/inspect the reported error|verify the workspace fix|before rerunning the same command/i.test(combined);
+}
+
 class TerminalLessonCapture {
   constructor(vscode, extensionPath, dependencies = {}) {
     this.vscode = vscode;
@@ -59,6 +68,10 @@ class TerminalLessonCapture {
   }
 
   async onEnd(event) {
+    const now = Date.now();
+    for (const [key, failure] of this.failures) {
+      if (now - failure.timestamp > RESOLUTION_WINDOW_MS) this.failures.delete(key);
+    }
     if (!this.enabled() || event.exitCode === undefined) return;
     const execution = event.execution;
     const cwdUri = execution.cwd;
@@ -77,7 +90,7 @@ class TerminalLessonCapture {
     if (!analyzed?.capture) return;
 
     if (event.exitCode !== 0) {
-      analyzed.timestamp = Date.now();
+      analyzed.timestamp = now;
       this.failures.set(analyzed.key, analyzed);
       await this.adviseOnFailure(analyzed.commandLine, analyzed.errorLine);
       return;
@@ -88,6 +101,7 @@ class TerminalLessonCapture {
     if (!failure || Date.now() - failure.timestamp > RESOLUTION_WINDOW_MS) return;
     const deterministic = await this.coreClient.prepareTerminalLesson(failure, analyzed);
     const lesson = await this.extractWithCopilot(failure, analyzed, deterministic);
+    if (!isActionableLesson(lesson)) return;
     const saved = await this.coreClient.saveLesson({
       title: lesson.title,
       outcome: 'failure',

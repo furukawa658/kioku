@@ -28,13 +28,14 @@ The Marketplace extension ID remains `ShunsukeF.kioku-search` so existing instal
 3. Fix the failure, then run the same command successfully within 30 minutes.
 4. Review the generated Markdown in `.kioku/lessons/`. On a later matching failure, use Quick Fix, terminal hints, or the MCP tools to recall it.
 
-Git history is not imported during activation. Run `Fixstash: Seed Lessons from Git History` when you explicitly want to create lessons from recent fix commits.
+Git history is not imported during activation. Run `Fixstash: Seed Lessons from Git History` when you explicitly want documented recent fixes. The seeder excludes `.kioku/`, editor settings, generated output, and oversized changed-file sets.
 
 ## Main features
 
-- **Terminal recovery memory**: captures the failed command, the successful retry, bounded output evidence, and changed file names.
+- **Actionable recovery memory**: captures the failed command, successful retry, bounded evidence, and changed files, then skips generic "inspect and retry" lessons.
 - **Human-reviewable Markdown**: stores each lesson under `.kioku/lessons/` so it can be reviewed, edited, archived, and committed.
-- **Agent recall**: exposes `search_lessons`, `match_context`, `save_lesson`, and `invalidate_lesson` through the bundled MCP server.
+- **Agent recall**: exposes `search_lessons`, `match_context`, `save_lesson`, and `invalidate_lesson` through the bundled MCP server. Agents are instructed to match context before editing or retrying and to save only verified, specific fixes. Stable `source` values make repeated saves idempotent across project and user stores and return the existing scope.
+- **Noise control**: suppresses legacy boilerplate from recall, deduplicates recurring terminal failures by command and error, and filters low-signal Git seed input.
 - **Local ranking**: uses BM25 and CJK bigram matching for English and Japanese lesson text without an external search service.
 
 ## Commands
@@ -98,14 +99,15 @@ source: terminal:example
 # cargo test recovered after failure
 
 ## Cause (原因)
-A previous `cargo test` run exited with an error and the same command later succeeded.
+`cargo test` failed because `src/main.rs` called a renamed module after the resolver update.
 
 ## Lesson (教訓)
-When this build fails, inspect the reported error and verify the workspace fix before rerunning the command.
+Update the module path in `src/main.rs` before rerunning `cargo test`; changing only the dependency version does not resolve the renamed export.
 
 ## Evidence (根拠)
-- Failed command: `cargo test`
-- Resolved command: `cargo test`
+- Failed command: `cargo test` (exit 101)
+- Resolved command: `cargo test` (exit 0)
+- Modified file: `src/main.rs`
 ```
 
 ## Requirements and limits

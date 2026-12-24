@@ -190,6 +190,9 @@ impl KiokuStore {
     }
 
     pub fn save(&mut self, input: NewLesson<'_>) -> Result<ParsedLesson> {
+        if !is_recallable_content(input.cause, input.lesson) {
+            anyhow::bail!("lesson must contain a specific cause and actionable remedy");
+        }
         let timestamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         let date = chrono::Utc::now().format("%Y%m%d").to_string();
         let id = ulid::Ulid::new().to_string();
@@ -210,6 +213,9 @@ impl KiokuStore {
         created_at: &str,
         input: NewLesson<'_>,
     ) -> Result<(ParsedLesson, bool)> {
+        if !is_recallable_content(input.cause, input.lesson) {
+            anyhow::bail!("lesson must contain a specific cause and actionable remedy");
+        }
         let _source_lock = CacheLock::acquire(self.root.join(".cache").join("source.lock"))?;
         self.sync()?;
         if let Some(existing) = self.find_source(source)? {
@@ -304,6 +310,7 @@ impl KiokuStore {
             .cache
             .files
             .values()
+            .filter(|state| is_recallable(&state.lesson))
             .map(|state| state.lesson.clone())
             .collect::<Vec<_>>();
         lessons.sort_by(|left, right| right.meta.created_at.cmp(&left.meta.created_at));
@@ -423,6 +430,22 @@ impl KiokuStore {
         fs::rename(&temporary, target)?;
         Ok(())
     }
+}
+
+fn is_recallable(lesson: &ParsedLesson) -> bool {
+    is_recallable_content(&lesson.cause, &lesson.lesson)
+}
+
+fn is_recallable_content(cause: &str, lesson: &str) -> bool {
+    let lesson_text = lesson.to_ascii_lowercase();
+    let cause_text = cause.to_ascii_lowercase();
+    let generic_terminal = lesson_text.contains("inspect the reported error")
+        && lesson_text.contains("verify the workspace fix")
+        && lesson_text.contains("rerunning the same command");
+    let generic_git_seed = cause_text
+        .contains("addressed a previously failing behavior in this repository")
+        && lesson_text.contains("review this fix before repeating the same approach");
+    !generic_terminal && !generic_git_seed
 }
 
 pub fn rank_bm25(
@@ -594,6 +617,97 @@ mod tests {
                 .join(".kioku/archive")
                 .join(saved.rel_path)
                 .exists()
+        );
+    }
+
+    #[test]
+    fn accepts_file_linked_terminal_lessons_for_recall() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut store = KiokuStore::open(temp.path().join(".kioku")).unwrap();
+        store
+            .save(NewLesson {
+                title: "cargo test recovered after failure",
+                outcome: "failure",
+                cause: "`cargo test` exited with code 101 and succeeded after changes to `src/main.rs`.",
+                lesson: "For the same failure in `cargo test`, inspect the related changes in `src/main.rs` before rerunning `cargo test`.",
+                evidence: "- Failed command: `cargo test` (exit 101)",
+                triggers: &["cargo test".to_owned()],
+                files: &["src/main.rs".to_owned()],
+                scope: "project",
+            })
+            .unwrap();
+        assert_eq!(store.list_active().len(), 1);
+        assert_eq!(store.search("cargo test", None, 10).len(), 1);
+    }
+
+    #[test]
+    fn rejects_generic_lessons_at_write_time() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut store = KiokuStore::open(temp.path().join(".kioku")).unwrap();
+        assert!(
+            store
+                .save(NewLesson {
+                    title: "set-location recovered after failure",
+                    outcome: "failure",
+                    cause: "A previous run failed and the later run succeeded.",
+                    lesson: "When `set-location` fails, inspect the reported error and verify the workspace fix before rerunning the same command.",
+                    evidence: "- Failed command: `set-location` (exit 1)",
+                    triggers: &["set-location".to_owned()],
+                    files: &[],
+                    scope: "project",
+                })
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn excludes_non_actionable_lessons_from_recall() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join(".kioku");
+        let mut store = KiokuStore::open(&root).unwrap();
+        let terminal = NewLesson {
+            title: "set-location recovered after failure",
+            outcome: "failure",
+            cause: "A previous run failed and the later run succeeded.",
+            lesson: "When `set-location` fails, inspect the reported error and verify the workspace fix before rerunning the same command.",
+            evidence: "- Failed command: `set-location` (exit 1)",
+            triggers: &["set-location".to_owned()],
+            files: &[],
+            scope: "project",
+        };
+        fs::write(
+            root.join("lessons/legacy-terminal.md"),
+            render_lesson(
+                &terminal,
+                "01LEGACYTERMINAL00000000000",
+                "2026-12-01T00:00:00Z",
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let git = NewLesson {
+            title: "fix(setup): preserve proxy configuration",
+            outcome: "success",
+            cause: "Commit deadbeef addressed a previously failing behavior in this repository.",
+            lesson: "When changing `tools/setup.ps1`, review this fix before repeating the same approach.",
+            evidence: "- Commit: deadbeef",
+            triggers: &["tools/setup.ps1".to_owned()],
+            files: &["tools/setup.ps1".to_owned()],
+            scope: "project",
+        };
+        fs::write(
+            root.join("lessons/legacy-git.md"),
+            render_lesson(&git, "01LEGACYGIT000000000000000", "2026-12-01T00:00:00Z").unwrap(),
+        )
+        .unwrap();
+        store.sync().unwrap();
+        assert!(store.list_active().is_empty());
+        assert!(store.search("set-location", None, 10).is_empty());
+        assert!(
+            store
+                .match_context(&["tools/setup.ps1".to_owned()], None, None)
+                .unwrap()
+                .is_empty()
         );
     }
 

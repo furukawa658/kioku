@@ -61,7 +61,7 @@ fn handle_request(paths: &ServerPaths, request: Value) -> Result<Option<Value>> 
             "protocolVersion": params.get("protocolVersion").and_then(Value::as_str).unwrap_or("2025-06-18"),
             "capabilities": {"tools": {}},
             "serverInfo": {"name":"fixstash-core","version":env!("CARGO_PKG_VERSION")},
-            "instructions":"Use Fixstash with match_context or search_lessons before risky work. Save reusable root causes with save_lesson. Memories are readable Markdown files under .kioku/lessons and ~/.kioku/lessons."
+            "instructions":"Before changing files or retrying a failure, call match_context with active files and the failed command or error, then apply any relevant lesson. After a successful fix, call save_lesson only for verified, specific root causes and remedies with evidence. Always provide a stable source value so repeated saves are idempotent across project and user scopes. Memories are readable Markdown files under .kioku/lessons and ~/.kioku/lessons."
         })),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(tools_list()),
@@ -77,19 +77,19 @@ fn handle_request(paths: &ServerPaths, request: Value) -> Result<Option<Value>> 
 
 fn tools_list() -> Value {
     json!({"tools":[
-        tool("search_lessons", "Search English and Japanese lessons with bilingual BM25 and CJK n-gram matching across project and user Markdown memories.", json!({
+        tool("search_lessons", "Search English and Japanese lessons with bilingual BM25 and CJK n-gram matching across project and user Markdown memories. Use this before planning risky work when no exact file or command context is available.", json!({
             "type":"object","properties":{
                 "query":{"type":"string"},"concept":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}
             },"required":["query"],"additionalProperties":false
         })),
-        tool("match_context", "Deterministically match lessons by active file globs, failed commands, or error text.", json!({
+        tool("match_context", "Deterministically match lessons by active files, failed commands, or error text. Call this before changing files and immediately after a command or diagnostic failure.", json!({
             "type":"object","properties":{
                 "active_files":{"type":"array","items":{"type":"string"}},
                 "failed_command":{"type":"string"},"error_snippet":{"type":"string"},
                 "limit":{"type":"integer","minimum":1,"maximum":20}
             },"additionalProperties":false
         })),
-        tool("save_lesson", "Save a durable lesson as readable Markdown in the project or user memory directory.", json!({
+        tool("save_lesson", "Save a durable lesson as readable Markdown only after a fix is verified. Provide a specific root cause, concrete remedy, evidence, source, triggers, and affected files; do not save generic retry advice.", json!({
             "type":"object","properties":{
                 "title":{"type":"string"},"outcome":{"type":"string","enum":["success","failure","mixed"]},
                 "cause":{"type":"string"},"lesson":{"type":"string"},"evidence":{"type":"string"},"source":{"type":"string"},
@@ -327,7 +327,14 @@ mod tests {
         };
         let response = handle_request(&paths, json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}})).unwrap().unwrap();
         assert_eq!(response["result"]["serverInfo"]["name"], "fixstash-core");
-        assert_eq!(response["result"]["serverInfo"]["version"], "1.2.0");
+        assert_eq!(response["result"]["serverInfo"]["version"], "1.2.1");
+        let instructions = response["result"]["instructions"]
+            .as_str()
+            .unwrap()
+            .to_ascii_lowercase();
+        assert!(instructions.contains("before changing files"));
+        assert!(instructions.contains("verified, specific"));
+        assert!(instructions.contains("stable source value"));
     }
 
     #[test]
@@ -335,6 +342,13 @@ mod tests {
         let tools = tools_list()["tools"].as_array().unwrap().clone();
         assert_eq!(tools.len(), 4);
         assert_eq!(tools[0]["name"], "search_lessons");
+        assert!(tools[1]["description"].as_str().unwrap().contains("before"));
+        assert!(
+            tools[2]["description"]
+                .as_str()
+                .unwrap()
+                .contains("verified")
+        );
     }
 
     #[test]

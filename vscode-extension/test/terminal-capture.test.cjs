@@ -8,7 +8,7 @@ function normalize(value) {
   return String(value).trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-function fixture({ enabled = true, undo = false, matches = [], summarization = 'off', modelResponse, language = 'en', interfaceLanguage = 'en' } = {}) {
+function fixture({ enabled = true, undo = false, matches = [], summarization = 'off', modelResponse, language = 'en', interfaceLanguage = 'en', preparedLesson } = {}) {
   const events = {};
   const saves = [];
   const invalidations = [];
@@ -33,10 +33,10 @@ function fixture({ enabled = true, undo = false, matches = [], summarization = '
       };
     },
     async prepareTerminalLesson(failure, success) {
-      return {
+      return preparedLesson ?? {
         title: `${failure.base} recovered after failure`,
-        cause: `The prior run failed: ${failure.errorLine}`,
-        lesson: `Rerun ${success.base} after fixing the workspace.`,
+        cause: `The prior run failed because ${failure.errorLine}; the succeeding changes are in src/a.ts.`,
+        lesson: `Before rerunning ${success.base}, check src/a.ts for the missing TypeScript import.`,
         evidence: '- Rust evidence',
         source: 'terminal:rust-source',
         triggers: [failure.base, failure.errorLine].filter(Boolean),
@@ -160,6 +160,51 @@ test('a failed command followed by the same command succeeding is saved once', a
   assert.deepEqual(saves[0].files, ['src/a.ts']);
   await capture.onEnd({ execution: succeeded, exitCode: 0 });
   assert.equal(saves.length, 1);
+  capture.dispose();
+});
+
+test('a generic terminal recovery without an actionable lesson is not saved', async () => {
+  const { capture, saves } = fixture({
+    preparedLesson: {
+      title: 'npm run build recovered after failure',
+      cause: 'A previous run failed and the later run succeeded.',
+      lesson: 'Inspect the reported error and verify the workspace fix before rerunning the same command.',
+      evidence: '- Failed command: `npm run build` (exit 1)',
+      source: 'terminal:generic',
+      triggers: ['npm run build'],
+      files: [],
+    },
+  });
+  await capture.onEnd({ execution: execution('npm run build', 'Error: failed'), exitCode: 1 });
+  await capture.onEnd({ execution: execution('npm run build', 'Build succeeded'), exitCode: 0 });
+  assert.equal(saves.length, 0);
+  capture.dispose();
+});
+
+test('a recovery touching too many files is not saved', async () => {
+  const { capture, saves } = fixture({
+    preparedLesson: {
+      title: 'build recovery',
+      cause: 'A focused resolver error occurred.',
+      lesson: 'Correct the resolver export before rebuilding.',
+      evidence: '- Failed then succeeded',
+      source: 'terminal:oversized',
+      triggers: ['npm run build'],
+      files: Array.from({ length: 21 }, (_, index) => `src/file-${index}.ts`),
+    },
+  });
+  await capture.onEnd({ execution: execution('npm run build', 'Error: failed'), exitCode: 1 });
+  await capture.onEnd({ execution: execution('npm run build', 'Build succeeded'), exitCode: 0 });
+  assert.equal(saves.length, 0);
+  capture.dispose();
+});
+
+test('expired failures are pruned during later terminal events', async () => {
+  const { capture } = fixture();
+  capture.failures.set('expired', { timestamp: Date.now() - (31 * 60 * 1000) });
+  capture.failures.set('recent', { timestamp: Date.now() });
+  await capture.onEnd({ execution: execution('pwd', ''), exitCode: 0 });
+  assert.deepEqual([...capture.failures.keys()], ['recent']);
   capture.dispose();
 });
 
