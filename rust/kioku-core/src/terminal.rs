@@ -150,17 +150,38 @@ pub fn prepare_lesson(input: TerminalLessonInput) -> TerminalLesson {
     } else {
         format!(" The last error contained: {}", input.failure.error_line)
     };
-    let cause = format!(
-        "A previous run of `{failed_base}` exited with code {} and the later run succeeded.{detail}",
-        input.failure.exit_code,
-    );
-    let lesson = if input.failure.command_line == input.success.command_line {
+    let cause = if context.changed_files.is_empty() {
+        format!(
+            "A previous run of `{failed_base}` exited with code {} and the later run succeeded.{detail}",
+            input.failure.exit_code,
+        )
+    } else {
+        format!(
+            "`{failed_base}` exited with code {}. A later run succeeded after changes to: {}.{detail}",
+            input.failure.exit_code,
+            context
+                .changed_files
+                .iter()
+                .take(5)
+                .map(|file| format!("`{file}`"))
+                .collect::<Vec<_>>()
+                .join(", "),
+        )
+    };
+    let lesson = if context.changed_files.is_empty() {
         format!(
             "When `{failed_base}` fails, inspect the reported error and verify the workspace fix before rerunning the same command."
         )
     } else {
+        let affected = context
+            .changed_files
+            .iter()
+            .take(5)
+            .map(|file| format!("`{file}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
         format!(
-            "When `{failed_base}` fails, use `{success_base}` with the resolved arguments after checking the error and workspace changes."
+            "For the same failure in `{failed_base}`, inspect the related changes in {affected} before rerunning `{success_base}`."
         )
     };
     let mut evidence = vec![
@@ -192,12 +213,10 @@ pub fn prepare_lesson(input: TerminalLessonInput) -> TerminalLesson {
     }
     let source_value = [
         input.failure.cwd.as_str(),
-        normalize_command(&input.failure.command_line).as_str(),
-        normalize_command(&input.success.command_line).as_str(),
-        input.failure.error_line.as_str(),
+        normalize_command(&failed_base).as_str(),
+        input.failure.error_line.trim(),
     ]
     .into_iter()
-    .chain(context.changed_files.iter().map(String::as_str))
     .collect::<Vec<_>>()
     .join("\0");
     let source = format!(
@@ -260,35 +279,50 @@ pub fn seed_git(workspace_dir: &Path, target_dir: &Path) -> Result<SeedReport> {
             skipped += 1;
             continue;
         }
-        let files = String::from_utf8_lossy(&show.stdout)
+        let files = relevant_git_files(&String::from_utf8_lossy(&show.stdout));
+        if files.is_empty() || files.len() > 20 {
+            skipped += 1;
+            continue;
+        }
+        let message = Command::new("git")
+            .args(["show", "-s", "--format=%B", &sha])
+            .current_dir(workspace_dir)
+            .output();
+        let Ok(message) = message else {
+            skipped += 1;
+            continue;
+        };
+        if !message.status.success() {
+            skipped += 1;
+            continue;
+        }
+        let body = String::from_utf8_lossy(&message.stdout)
             .lines()
+            .skip(1)
             .map(str::trim)
             .filter(|line| !line.is_empty())
-            .map(|line| line.replace('\\', "/"))
-            .take(50)
-            .collect::<Vec<_>>();
-        let affected = if files.is_empty() {
-            "similar repository files".to_owned()
-        } else {
-            files
-                .iter()
-                .map(|file| format!("`{file}`"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
+            .collect::<Vec<_>>()
+            .join(" ");
+        if body.chars().count() < 40 {
+            skipped += 1;
+            continue;
+        }
+        let affected = files
+            .iter()
+            .map(|file| format!("`{file}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
         let evidence = std::iter::once(format!("- Commit: {sha}"))
-            .chain((!files.is_empty()).then(|| format!("- Modified files: {}", files.join(", "))))
+            .chain([format!("- Modified files: {}", files.join(", "))])
             .collect::<Vec<_>>()
             .join("\n");
         let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         let input = NewLesson {
             title: &subject,
             outcome: "success",
-            cause: &format!(
-                "Commit {sha} addressed a previously failing behavior in this repository."
-            ),
+            cause: &short_text(&body, 1400),
             lesson: &format!(
-                "When changing {affected}, review this fix before repeating the same approach."
+                "When the same issue occurs near {affected}, inspect commit {sha} and apply its documented safeguards: {body}"
             ),
             evidence: &evidence,
             triggers: &[&subject, &files.join(" ")][..]
@@ -431,6 +465,15 @@ fn strip_ansi(value: &str) -> String {
                         break;
                     }
                 }
+            } else if chars.next_if_eq(&']').is_some() {
+                while let Some(next) = chars.next() {
+                    if next == '\u{7}' {
+                        break;
+                    }
+                    if next == '\u{1b}' && chars.next_if_eq(&'\\').is_some() {
+                        break;
+                    }
+                }
             }
             continue;
         }
@@ -463,6 +506,26 @@ fn is_sensitive(value: &str) -> bool {
 
 fn word_start(value: &str, word: &str) -> usize {
     value.find(word).unwrap_or(0)
+}
+
+fn relevant_git_files(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| line.replace('\\', "/"))
+        .filter(|file| {
+            let lower = file.to_ascii_lowercase();
+            !lower.starts_with(".kioku/")
+                && !lower.starts_with(".fixstash/")
+                && !lower.starts_with(".vscode/")
+                && !lower.starts_with("target/")
+                && !lower.starts_with("node_modules/")
+                && !lower.starts_with("dist/")
+                && !lower.starts_with("coverage/")
+        })
+        .take(100)
+        .collect()
 }
 
 fn is_fix_commit(subject: &str) -> bool {
@@ -537,6 +600,14 @@ mod tests {
     }
 
     #[test]
+    fn strips_terminal_operating_system_controls_from_errors() {
+        assert_eq!(
+            extract_error_line("\u{1b}]0;C:\\repo\u{7}Error: unresolved import"),
+            "Error: unresolved import"
+        );
+    }
+
+    #[test]
     fn rejects_sensitive_commands() {
         assert!(is_sensitive(
             "curl --token deadbeef https://localhost.invalid"
@@ -555,6 +626,16 @@ mod tests {
             cwd: "/work".to_owned(),
         });
         assert!(!event.capture);
+    }
+
+    #[test]
+    fn git_seed_files_exclude_fixstash_memory_and_generated_noise() {
+        assert_eq!(
+            relevant_git_files(
+                ".kioku/lessons/old.md\n.vscode/mcp.json\nsrc/main.rs\ntarget/debug/app.exe\n",
+            ),
+            vec!["src/main.rs".to_owned()]
+        );
     }
 
     #[test]
