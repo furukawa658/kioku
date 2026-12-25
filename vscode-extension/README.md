@@ -4,7 +4,7 @@
 
 *Fixstash captures a successful recovery and recalls the lesson when the same error appears again.*
 
-# Fixstash: Error-Fix Memory for AI Agents
+# Fixstash: AI Error Memory & Quick Fix
 
 **For AI agents and developers who do not want to solve the same terminal failure twice.**
 
@@ -134,3 +134,9 @@ npm --prefix vscode-extension test
 The extension package is distributed under [Apache-2.0](https://github.com/furukawa658/kioku/blob/main/LICENSE). [NOTICE](https://github.com/furukawa658/kioku/blob/main/NOTICE) records retained attribution to the Apache-2.0 Claude-Mem project and Alex Newman. Fixstash's runtime, configuration, packaging, and build workflows are a separate Rust-native implementation.
 
 For questions and bug reports, use [GitHub Issues](https://github.com/furukawa658/kioku/issues).
+
+## Feedback and support
+
+- [Rate or review Fixstash](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/kioku/issues)
+- [Star the repository](https://github.com/furukawa658/kioku)

@@ -327,7 +327,7 @@ mod tests {
         };
         let response = handle_request(&paths, json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}})).unwrap().unwrap();
         assert_eq!(response["result"]["serverInfo"]["name"], "fixstash-core");
-        assert_eq!(response["result"]["serverInfo"]["version"], "1.2.1");
+        assert_eq!(response["result"]["serverInfo"]["version"], "1.2.2");
         let instructions = response["result"]["instructions"]
             .as_str()
             .unwrap()

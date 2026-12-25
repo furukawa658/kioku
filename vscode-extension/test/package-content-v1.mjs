@@ -38,11 +38,11 @@ for (const forbidden of ['runtime/', '/node_modules/', '/test/', '.db', legacyNa
   assert.ok(![...entries.keys()].some(name => name.includes(forbidden)), `Forbidden package entry: ${forbidden}`);
 }
 const pkg = JSON.parse(entries.get('extension/package.json'));
-assert.equal(pkg.version, '1.2.1');
+assert.equal(pkg.version, '1.2.2');
 assert.equal(pkg.name, 'kioku-search');
 assert.equal(pkg.publisher, 'ShunsukeF');
-assert.equal(pkg.displayName, 'Fixstash: Error-Fix Memory for AI Agents');
-assert.match(pkg.description, /error fixes/i);
+assert.equal(pkg.displayName, 'Fixstash: AI Error Memory & Quick Fix');
+assert.match(pkg.description, /error fixes|terminal fixes/i);
 assert.equal(pkg.main, './extension-v1.cjs');
 assert.equal(pkg.extensionKind[0], 'workspace');
 assert.equal(pkg.contributes.configuration.properties['kioku.terminalAutoCapture'].default, true);
