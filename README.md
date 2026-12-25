@@ -1,6 +1,6 @@
 <p align="center"><img src="vscode-extension/media/brain.png" alt="Fixstash icon" width="128"></p>
 
-# Fixstash: Error-Fix Memory for AI Agents
+# Fixstash: AI Error Memory & Quick Fix
 
 **For AI agents and developers who do not want to solve the same terminal failure twice.**
 
@@ -116,3 +116,9 @@ npm --prefix vscode-extension test
 Fixstash is distributed under [Apache-2.0](LICENSE). [NOTICE](NOTICE) records retained attribution to the Apache-2.0 Claude-Mem project and Alex Newman. The runtime, configuration, packaging, and build workflows are a separate Rust-native implementation.
 
 For questions and bug reports, use [GitHub Issues](https://github.com/furukawa658/kioku/issues).
+
+## Feedback and support
+
+- [Rate or review Fixstash](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/kioku/issues)
+- [Star the repository](https://github.com/furukawa658/kioku)

@@ -1,8 +1,8 @@
 {
   "name": "kioku-search",
-  "displayName": "Fixstash: Error-Fix Memory for AI Agents",
-  "description": "Remember successful error fixes as local Markdown lessons and recall them in VS Code Quick Fix and MCP-enabled AI agents.",
-  "version": "1.2.1",
+  "displayName": "Fixstash: AI Error Memory & Quick Fix",
+  "description": "Remember successful terminal fixes as local Markdown lessons and recall them through VS Code Quick Fix, Git history, and MCP-enabled AI agents.",
+  "version": "1.2.2",
   "icon": "media/brain.png",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
@@ -10,7 +10,7 @@
     "type": "git",
     "url": "https://github.com/furukawa658/kioku.git"
   },
-  "homepage": "https://github.com/furukawa658/kioku#readme",
+  "homepage": "https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search",
   "bugs": {
     "url": "https://github.com/furukawa658/kioku/issues"
   },
@@ -49,7 +49,17 @@
     "terminal errors",
     "quick fix",
     "rust",
-    "日本語"
+    "日本語",
+    "ai-memory",
+    "error-memory",
+    "error-recovery",
+    "terminal-memory",
+    "agent-memory",
+    "copilot-chat",
+    "github-copilot",
+    "mcp-server",
+    "model-context-protocol",
+    "quick-fix"
   ],
   "activationEvents": [
     "onStartupFinished",
